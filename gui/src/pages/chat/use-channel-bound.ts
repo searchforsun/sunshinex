@@ -8,7 +8,7 @@ import type { ChannelBindingMsg } from '../../connection-api';
  * platform=配置读面反查(空态大图标随应用;拉取失败=undefined 走中性图标)。
  * 拉取失败/conn 缺方法(旧测试桩)=非通道口径静默降级(ChannelInfoBar 同语义)。
  */
-export interface ChannelJournalInfo {
+interface ChannelJournalInfo {
   readonly isChannel: boolean;
   /** 平台聊天会话标识(飞书 oc_ / Telegram chat id 等;绑定 key=`<channelId>:<chatId>` 尾段) */
   readonly chatId: string;

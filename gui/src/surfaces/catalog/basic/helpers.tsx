@@ -11,7 +11,7 @@ export interface BasicRenderArgs {
   validationErrorsRef?: (el: Element | null) => void;
 }
 
-export type BasicView = (args: BasicRenderArgs) => JSX.Element;
+type BasicView = (args: BasicRenderArgs) => JSX.Element;
 
 export function basicImpl(api: ComponentApi, view: BasicView) {
   return createComponentImplementation(api, (args) => view({

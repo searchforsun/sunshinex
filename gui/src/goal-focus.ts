@@ -88,11 +88,3 @@ export function iterationStatusLabel(status: string): string {
       return status;
   }
 }
-
-export function formatGoalDuration(ms: number): string {
-  const total = Math.max(0, Math.round(ms / 1000));
-  if (total < 60) return msg('tabs.goal.durationSeconds', { total });
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  return msg('tabs.goal.durationMinSec', { m, s });
-}

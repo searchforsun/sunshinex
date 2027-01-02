@@ -17,7 +17,7 @@ import type { SettingsKeyRow, SettingsView } from '../connection';
 const FENCE_KEYS = ['readFence', 'sandbox', 'isolation', 'networkPolicy'] as const;
 type FenceKey = (typeof FENCE_KEYS)[number];
 
-export interface SecurityFencesConn {
+interface SecurityFencesConn {
   putSettings(scope: 'project' | 'global', root: string | undefined, updates: Record<string, string | number | null>): Promise<void>;
 }
 
@@ -76,7 +76,7 @@ function fenceRowsOf(view: SettingsView): Record<string, SettingsKeyRow> {
 }
 
 /** 隔离方式选项：按当前系统能力面过滤；当前配置值不在可用集时前插并标注不可用 */
-export function isolationOptionsForView(view: SettingsView, value: string): SelectOption[] {
+function isolationOptionsForView(view: SettingsView, value: string): SelectOption[] {
   const isolation = view.isolation;
   const ids = isolation !== undefined ? isolation.available : ['auto', 'landlock', 'seatbelt', 'host'];
   const options: SelectOption[] = [];

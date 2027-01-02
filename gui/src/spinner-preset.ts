@@ -12,7 +12,7 @@ export type SpinnerPreset =
   | 'ring' | 'dualring' | 'streak' | 'globe' | 'pulse' | 'particles'
   | 'matrix' | 'hexagram' | 'spiral' | 'trail' | 'gyro' | 'sunx';
 
-export interface SpinnerPresetChoice {
+interface SpinnerPresetChoice {
   readonly id: SpinnerPreset;
   readonly name: { readonly en: string; readonly zh: string };
 }

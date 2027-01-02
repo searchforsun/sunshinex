@@ -138,7 +138,7 @@ export const HTML_APP_SCROLLBAR_CSS = `::-webkit-scrollbar { width: 5px; height:
   ::-webkit-scrollbar-thumb:hover { background-color: rgba(0, 0, 0, 0.45); }
 }`;
 
-export const HTML_APP_PRELUDE_JS = `(function(){
+const HTML_APP_PRELUDE_JS = `(function(){
   'use strict';
   var sentHeight = -1;
   function post(method, params) {
@@ -202,7 +202,7 @@ export const HTML_APP_PRELUDE_JS = `(function(){
   });
 })();`;
 
-export function injectHtmlAppRuntime(html: string): string {
+function injectHtmlAppRuntime(html: string): string {
   const cspMeta = `<meta http-equiv="Content-Security-Policy" content="${escapeAttr(HTML_APP_CSP)}">`;
   const prelude = `<script>${HTML_APP_PRELUDE_JS}</script>`;
   const scrollStyle = `<style>${HTML_APP_SCROLLBAR_CSS}</style>`;
@@ -236,7 +236,7 @@ export function clampHtmlAppHeight(value: unknown): number {
   return Math.max(HTML_APP_HEIGHT_MIN, Math.min(HTML_APP_HEIGHT_MAX, Math.round(value)));
 }
 
-export type HtmlAppViewMessage =
+type HtmlAppViewMessage =
   | { kind: 'send-message'; text: string }
   | { kind: 'size-changed'; height: number }
   | { kind: 'report-error'; message: string }

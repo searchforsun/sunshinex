@@ -1,7 +1,7 @@
 import { SURFACE_LIMITS } from './limits';
 import type { SurfaceErrorInfo } from './protocol';
 
-export interface JsonlFeedResult {
+interface JsonlFeedResult {
   lines: string[];
   error?: SurfaceErrorInfo;
 }

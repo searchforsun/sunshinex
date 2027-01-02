@@ -5,7 +5,7 @@ import { useCopyFeedback } from '../use-copy-feedback';
 import { MarkdownCached, mdComponentsPlain } from '../pages/chat/md-render';
 import { ModalShell } from './modal-shell';
 
-export interface ExpandableTextareaProps {
+interface ExpandableTextareaProps {
   readonly value: string;
   readonly onChange: (value: string) => void;
   /** 行内 textarea 的 aria-label（沿用既有可寻址名，零测试/读屏漂移） */

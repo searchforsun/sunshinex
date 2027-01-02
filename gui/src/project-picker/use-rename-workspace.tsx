@@ -29,12 +29,12 @@ import { Cloud, FolderOpen, Monitor } from 'lucide-react';
  */
 
 /** 连接面(收窄子集):唯一写面 renameWorkspace;缺席=本 hook 全降级(弹窗不出) */
-export interface RenameWorkspaceConn {
+interface RenameWorkspaceConn {
   renameWorkspace?(slug: string, name: string): Promise<{ ok: true }>;
 }
 
 /** 编辑快照(行全形;设备/文件夹禁用展示的标签合成源) */
-export interface WorkspaceEditSnapshot {
+interface WorkspaceEditSnapshot {
   slug: string;
   root: string;
   name: string;

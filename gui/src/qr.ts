@@ -7,7 +7,7 @@
 import { encode } from 'uqr';
 
 /** SVG path 形（viewBox 边长 + dark 模块 path；白底=rect 由消费面自出，静区 2 模块含在 size 内） */
-export interface QrSvg {
+interface QrSvg {
   readonly size: number;
   readonly path: string;
 }

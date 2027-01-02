@@ -18,7 +18,7 @@ function svgUri(svg: string): string {
   }
 }
 
-export interface AppBgPreset {
+interface AppBgPreset {
   readonly id: string;
   /** 预置图名=词库 key（渲染期 msg 求值） */
   readonly label: MessageKey;
@@ -28,7 +28,7 @@ export interface AppBgPreset {
   readonly dark: string;
 }
 
-export type AppBgThemeMode = 'light' | 'dark';
+type AppBgThemeMode = 'light' | 'dark';
 
 const SVG_AURORA_DARK = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#071a33"/><stop offset="1" stop-color="#0c3345"/></linearGradient><linearGradient id="a" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#38f9d7" stop-opacity=".8"/><stop offset=".55" stop-color="#5b8cff" stop-opacity=".55"/><stop offset="1" stop-color="#b06ab3" stop-opacity=".5"/></linearGradient></defs><rect width="1600" height="1000" fill="url(#g)"/><path d="M0 250 C260 40 520 360 820 140 S1280 40 1600 240 L1600 0 L0 0Z" fill="url(#a)" opacity=".55"/><path d="M0 430 C300 260 580 500 900 300 S1340 180 1600 380 L1600 560 C1280 360 1040 560 760 520 S260 440 0 620Z" fill="url(#a)" opacity=".28"/><g fill="#ffffff" opacity=".55"><circle cx="180" cy="140" r="2"/><circle cx="420" cy="90" r="1.6"/><circle cx="660" cy="170" r="2.2"/><circle cx="980" cy="80" r="1.8"/><circle cx="1280" cy="150" r="2"/><circle cx="1480" cy="70" r="1.5"/></g></svg>`;
 
@@ -108,12 +108,12 @@ export function readAppBgCustom(): string {
   }
 }
 
-export function appBgPresetOf(id: string): AppBgPreset | undefined {
+function appBgPresetOf(id: string): AppBgPreset | undefined {
   return APP_BG_PRESETS.find((p) => p.id === id);
 }
 
 /** 当前生效主题模式（预置图按亮/暗取对应偏亮/偏暗版本；自定义图不分模式） */
-export function appBgThemeMode(): AppBgThemeMode {
+function appBgThemeMode(): AppBgThemeMode {
   try {
     return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
   } catch {

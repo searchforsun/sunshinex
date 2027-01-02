@@ -15,7 +15,7 @@ interface NewTabGroupDef {
 }
 
 /** 新标签页页签类型分组(按作用分组;与旧「+」菜单分组同源意图,页内全量平铺不设「显示更多」) */
-export const NEWTAB_GROUPS: readonly NewTabGroupDef[] = [
+const NEWTAB_GROUPS: readonly NewTabGroupDef[] = [
   { id: 'common', label: 'tabs.newtab.group.common', ids: ['artifacts', 'tasks', 'sidechat', 'web'] },
   { id: 'review', label: 'tabs.newtab.group.review', ids: ['diff', 'goal', 'plans'] },
   { id: 'agents', label: 'tabs.newtab.group.agents', ids: ['agents', 'bgtasks', 'subagents'] },
@@ -24,7 +24,7 @@ export const NEWTAB_GROUPS: readonly NewTabGroupDef[] = [
 ];
 
 /** 每类页签的简短描述(「图标 名称 简短描述 打开」;语言随当前语言求值) */
-export const NEWTAB_DESCRIPTIONS: Readonly<Partial<Record<TabTypeId, MessageKey>>> = {
+const NEWTAB_DESCRIPTIONS: Readonly<Partial<Record<TabTypeId, MessageKey>>> = {
   artifacts: 'tabs.newtab.desc.artifacts',
   tasks: 'tabs.newtab.desc.tasks',
   sidechat: 'tabs.newtab.desc.sidechat',
@@ -40,19 +40,19 @@ export const NEWTAB_DESCRIPTIONS: Readonly<Partial<Record<TabTypeId, MessageKey>
   terminal: 'tabs.newtab.desc.terminal',
 };
 
-export interface NewTabTypeItem {
+interface NewTabTypeItem {
   readonly id: TabTypeId;
   readonly title: string;
   readonly description: string;
 }
 
-export interface NewTabGroupView {
+interface NewTabGroupView {
   readonly id: string;
   readonly title: string;
   readonly items: readonly NewTabTypeItem[];
 }
 
-export interface NewTabVisibilityOpts {
+interface NewTabVisibilityOpts {
   readonly isWelcome: boolean;
   readonly dev: boolean;
   readonly hiddenTabIds?: ReadonlySet<string>;
@@ -85,13 +85,13 @@ export function buildNewTabGroups(opts: NewTabVisibilityOpts, titleOf: (id: TabT
   return out;
 }
 
-export interface RecentWebItem {
+interface RecentWebItem {
   readonly url: string;
   readonly title: string;
   readonly icon?: string;
 }
 
-export interface RecentFileItem {
+interface RecentFileItem {
   readonly path: string;
   readonly title: string;
 }

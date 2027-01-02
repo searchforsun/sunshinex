@@ -16,7 +16,7 @@ export interface FreezeTask {
   kind: string;
 }
 
-export interface FreezeSummary {
+interface FreezeSummary {
   count: number;
   maxMs: number;
   p95Ms: number;

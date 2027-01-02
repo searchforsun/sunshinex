@@ -9,7 +9,7 @@ import { MessagesSquare, SquarePen } from 'lucide-react';
 import { msg } from '../i18n';
 import { BusyContent } from '../components/busy';
 
-export interface NewGroupConn {
+interface NewGroupConn {
   createSunxGroup?(name: string): Promise<{ ok: true; group: { id: string; name: string } }>;
 }
 

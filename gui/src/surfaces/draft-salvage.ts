@@ -5,7 +5,7 @@
  *    Table 的 columns/已闭合行、Chart 的 categories/已完成数值点——让表格行与图线也能渐进上屏。
  * 不猜测未闭合字符串/字段；解析失败返回 null，最终完整行照常由 runtime 校验。
  */
-export interface SalvagedUpdateComponents {
+interface SalvagedUpdateComponents {
   surfaceId: string;
   components: Record<string, unknown>[];
   partial?: Record<string, unknown>;

@@ -63,7 +63,7 @@ const INTERACTIVE_SELECTOR = [
 ].join(', ');
 
 /** 判定元素是否附着在可点击弹窗/跳转控件上（触摸模式下抑制其 hover 提示，避免与点击结果冲突） */
-export function isInteractiveTipTarget(el: Element): boolean {
+function isInteractiveTipTarget(el: Element): boolean {
   return el.closest(INTERACTIVE_SELECTOR) !== null;
 }
 

@@ -70,7 +70,7 @@ export function encodeWav(samples: Float32Array, sampleRate: number): ArrayBuffe
   return buffer;
 }
 
-export interface VoiceRecording {
+interface VoiceRecording {
   blob: ArrayBuffer;
   mime: string;
 }

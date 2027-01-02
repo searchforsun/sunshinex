@@ -107,10 +107,6 @@ export function resetAllShortcuts(): void {
   commit({});
 }
 
-export function isShortcutOverridden(id: ShortcutId): boolean {
-  return overrides[id] !== undefined;
-}
-
 export function setShortcutCapturing(on: boolean): void {
   capturing = on;
 }

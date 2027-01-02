@@ -255,7 +255,7 @@ export interface AppShellPanesProps {
 
 /** 4A-5 页签体槽 props:sideGate=辅助对话挂载闸**判定值**(AppShellPanes 渲染期自 sideReleased
  *  现算,见下方 comparator 注) */
-export interface TabPaneSlotProps {
+interface TabPaneSlotProps {
   tab: TabInstance;
   renderProps: TabRenderProps;
   sideGate?: boolean;

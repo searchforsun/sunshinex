@@ -89,7 +89,7 @@ const PRESET_NPX: Readonly<Record<string, { readonly token: string }>> = {
 
 /** 预置对位条目形状（外置条目镜像与 server presets 行的最小公共面；preset=盘上来源键，
  *  registry 初始化回写更新版本 args 后仍能对位回预置） */
-export interface ExtAgentEntryRef {
+interface ExtAgentEntryRef {
   readonly preset?: string;
   readonly command: string;
   readonly args?: readonly string[];

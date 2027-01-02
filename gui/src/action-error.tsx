@@ -14,7 +14,7 @@ import type { CreatorTarget } from './settings/create-in-chat';
  * 被动报错（读面装载失败、后台连接状态、配置告警）仍走各自既有行内横幅/状态点；info 成功提示仍
  * 走 toast。target 缺席（无对应创作者技能的页面）只展示复制按钮。
  */
-export interface ActionErrorController {
+interface ActionErrorController {
   /** 弹窗显示报错原文（已格式化的错误文本） */
   readonly showActionError: (message: string) => void;
   /** 弹窗显示 errText(err) 归一化原文 */

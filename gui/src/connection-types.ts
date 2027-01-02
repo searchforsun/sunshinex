@@ -349,7 +349,7 @@ export interface SunxRoomPeerRef {
 
 export interface SunxRoomTarget { id: string; name: string }
 export interface SunxRoomDelivery { to: string; name: string; ok: boolean; queued?: boolean; error?: string }
-export interface SunxRoomReplyPreview { from: SunxRoomPeerRef; text: string }
+interface SunxRoomReplyPreview { from: SunxRoomPeerRef; text: string }
 
 export interface SunxRoomMessage {
   id: string;
@@ -644,7 +644,7 @@ export interface SettingsView {
 }
 
 /** GET /settings isolation 块（按实际操作系统 + 真实探针裁定） */
-export interface IsolationView {
+interface IsolationView {
   platform: string;
   configured: string;
   effective: string;
@@ -663,7 +663,7 @@ export interface VoiceModelEntry {
   apiKeyPresent: boolean;
 }
 
-export interface VoiceModelsView {
+interface VoiceModelsView {
   entries: VoiceModelEntry[];
   activeBatch: string | null;
   activeStream: string | null;
@@ -1052,7 +1052,7 @@ export type PromptSlotMode = 'append' | 'replace';
 
 /** GET /prompts 行内覆盖视图行（catalog/prompts.ts PromptSlotOverride 同构）：scope 定位层级 +
  * path 透出（手编入口）+ mode=frontmatter 生效口径（缺/非法按 append） */
-export interface PromptSlotOverrideRow {
+interface PromptSlotOverrideRow {
   scope: 'project' | 'global';
   path: string;
   mode: PromptSlotMode;

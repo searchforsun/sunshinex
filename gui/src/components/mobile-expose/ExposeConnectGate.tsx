@@ -41,7 +41,7 @@ export interface ExposeGateFailure {
   readonly dismissLabel?: string;
 }
 
-export interface ExposeConnectGateProps {
+interface ExposeConnectGateProps {
   /** 当前步序号（0..3）；failed 时=停驻步 */
   readonly step: 0 | 1 | 2 | 3;
   /** 'active' 进行中 / 'ready' 就绪（短暂停留后宿主收门）/ 'failed' 停驻（分态=fail） */

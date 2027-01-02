@@ -12,7 +12,7 @@ import type { ChannelConfigMsg, ChannelHealthRowMsg } from '../connection-api';
  * /ChannelModalForm（表单）/ChannelCard（卡片）三消费面共用。
  */
 
-export type PlatformValue = ChannelConfigMsg['platform'];
+type PlatformValue = ChannelConfigMsg['platform'];
 export type ModeValue = ChannelConfigMsg['mode'];
 export type AllowKind = ChannelConfigMsg['allow']['kind'];
 
@@ -46,7 +46,7 @@ export const COMMAND_OPTIONS: ReadonlyArray<{ v: string; labelKey: MessageKey }>
   { v: '/agents-list', labelKey: 'channel.command.agentsList' },
   { v: '/teams-list', labelKey: 'channel.command.teamsList' },
 ];
-export const COMMAND_KEYS: readonly string[] = COMMAND_OPTIONS.map((o) => o.v);
+const COMMAND_KEYS: readonly string[] = COMMAND_OPTIONS.map((o) => o.v);
 
 /** 权限模式标签单点（ChannelCard 卡体/ChannelModalForm 下拉经本行 helpers,ChannelsPane 无直连;
  *  键复用 settings.permission.* 同文同义一键） */

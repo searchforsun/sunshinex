@@ -9,7 +9,7 @@ import { msg } from './i18n';
  */
 
 /** 分类条单项(label=调用方 msg() 已本地化串——渲染层零文案面) */
-export interface SearchCatDef {
+interface SearchCatDef {
   readonly id: string;
   readonly label: string;
 }

@@ -40,7 +40,7 @@ export function fmtTime(ts: number): string {
  *  蓝分色、⟦文本片段⟧ 芯片（hover 预览+复制）与主对话气泡同口径。
  *  「发出的 @ chip 也要支持蓝色点击跳转」：成员 chip 可点击跳成员会话
  *  （与输入框 chip 同语义;全体=无目标不跳转）。 */
-export function GroupMentions({ text, mentions = [], mentionAll = false, onOpenMember }: {
+function GroupMentions({ text, mentions = [], mentionAll = false, onOpenMember }: {
   text: string;
   mentions?: SunxRoomTarget[];
   mentionAll?: boolean;
@@ -92,7 +92,7 @@ export function GroupMentions({ text, mentions = [], mentionAll = false, onOpenM
 /** 引用行：复用用户气泡的既有次级文字/项目图标件；可点则跳到原气泡。
  *  常驻 1 行 sticky 钉气泡顶（不随限高滚动区滚走,灰标样式）,
  *  「跳到引用气泡」data-tip 去除。 */
-export function GroupQuoteLine({ text, mentions, mentionAll, onOpen, onOpenMember }: {
+function GroupQuoteLine({ text, mentions, mentionAll, onOpen, onOpenMember }: {
   text: string;
   mentions?: SunxRoomTarget[];
   mentionAll?: boolean;
@@ -126,7 +126,7 @@ export function isMemberInteractionMessage(m: SunxRoomMessage): boolean {
 }
 
 /** 成员消息来源行的「发送给」后缀：目标=群主用既有 SUNX badge，目标=成员用既有 Sunx 名称件。 */
-export function GroupTarget({ target, onOpenMember, text }: {
+function GroupTarget({ target, onOpenMember, text }: {
   target: SunxRoomPeerRef;
   onOpenMember: (journalId: string, text?: string) => void;
   /** 成员消息正文：点击发送给目标 → 目标会话按此正文定位收到的消息 */
@@ -151,7 +151,7 @@ export function GroupTarget({ target, onOpenMember, text }: {
 /** 气泡段渲染（「文本片段还是没有 chip 显示」）：发送期展开落档的
  *  body-snippet/text-selection 全文围栏在显示侧折回 ⟦token⟧ 芯片（splitBrowserFences,
  *  主对话用户气泡同手法）,文本段交 GroupMentions（@chip+其余 token 着色）。 */
-export function GroupBodySegments({ md, mentions = [], mentionAll = false, onOpenMember }: {
+function GroupBodySegments({ md, mentions = [], mentionAll = false, onOpenMember }: {
   md: string;
   mentions?: SunxRoomTarget[];
   mentionAll?: boolean;
@@ -172,7 +172,7 @@ export function GroupBodySegments({ md, mentions = [], mentionAll = false, onOpe
 
 /** 群消息 → 会话 ChatEntry（样式重做）：主人/成员都走 UserEntryView 用户气泡；
  *  成员来源由 fromSunx 归因行承载（与跨 Sunx 消息同一件），正文/回执/回复走扩展槽。 */
-export function groupMessageEntry(m: SunxRoomMessage): ChatEntry {
+function groupMessageEntry(m: SunxRoomMessage): ChatEntry {
   return {
     key: m.id,
     kind: 'user',
@@ -211,7 +211,7 @@ export function groupRailEntries(messages: SunxRoomMessage[]): ChatEntry[] {
 
 /** $/# id→名称 显示替换（「用户气泡显示的也是 id?」）：气泡显示层按目录把
  *  id 形态换成名称（发送仍是 id,模型契约不变）;长 id 先换防前缀吞并（expandRefNames 同式）。 */
-export function displayRefNamesOn(md: string, refEntries: RefEntries): string {
+function displayRefNamesOn(md: string, refEntries: RefEntries): string {
   let out = md;
   const subs = [
     ...refEntries.agents.map((a) => ({ sym: '$', id: a.id, label: refPickLabel(a) })),

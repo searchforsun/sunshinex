@@ -75,7 +75,7 @@ const PRESETS: Record<FontPreset, Record<string, string>> = {
 
 const ALL_VARS = [...new Set(Object.values(PRESETS).flatMap((v) => Object.keys(v)))];
 
-export interface FontPresetChoice {
+interface FontPresetChoice {
   readonly v: FontPreset;
   /** 选项名=词库 key（渲染期 msg 求值） */
   readonly l: MessageKey;

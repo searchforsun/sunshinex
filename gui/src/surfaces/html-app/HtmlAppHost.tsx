@@ -13,7 +13,7 @@ import {
   parseHtmlAppMessage,
 } from './html-runtime';
 
-export interface HtmlAppHostProps {
+interface HtmlAppHostProps {
   readonly html: string;
   readonly draft: boolean;
   readonly conn?: Connection;

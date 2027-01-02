@@ -8,7 +8,7 @@ import type { RefEntries, RefPal } from '../ref-palette';
 
 /** 目录装载 conn 结构面（D85 参数化）：agentsView/teamsView 可缺（欢迎页 conn 桩未挂=装载器
  *  缺席,面板照开仅无项）；Connection 整体结构满足。 */
-export interface RefCatalogConn {
+interface RefCatalogConn {
   agentsView?(root?: string): Promise<{ builtins: Array<{ role: string; name: string }>; view: { entries: Array<{ id: string; name: string; shadowed?: boolean; externalAgent?: string }>; warnings: string[] } }>;
   teamsView?(root?: string): Promise<{ view: { entries: Array<{ id: string; name: string; shadowed?: boolean }>; warnings: string[] } }>;
 }

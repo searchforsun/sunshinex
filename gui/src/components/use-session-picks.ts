@@ -13,7 +13,7 @@ import { registerSessionMetaHint, type EntityRef } from './entity-ref';
  * conn 桩面缺方法（测试）=返回 null（区块不渲染）；行装载时同步回填 sessionMetaHint
  * （自定义容器/协议兜底的精确类型与平台图标数据源）。
  */
-export interface SessionPickItem {
+interface SessionPickItem {
   readonly ref: EntityRef;
   readonly source: string;
   readonly updatedAt: number;

@@ -24,7 +24,7 @@ export type ShortcutId =
   | 'tabs.next'
   | 'tabs.prev';
 
-export interface ShortcutDef {
+interface ShortcutDef {
   readonly id: ShortcutId;
   /** 默认键位(规范化键串) */
   readonly keys: string;
@@ -61,11 +61,11 @@ export const EDITABLE_GROUPS: ReadonlyArray<{ readonly id: 'app' | 'window'; rea
   { id: 'window', title: 'shortcuts.group.window' },
 ];
 
-export interface StaticShortcutRow {
+interface StaticShortcutRow {
   readonly keys: readonly string[];
   readonly desc: MessageKey;
 }
-export interface StaticShortcutGroup {
+interface StaticShortcutGroup {
   readonly id: string;
   readonly title: MessageKey;
   readonly rows: readonly StaticShortcutRow[];

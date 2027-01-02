@@ -22,7 +22,7 @@ import { BusyContent } from '../../components/busy';
 
 /** 信息条连接面(结构满足即收;App 实传整只 Connection 运行时满足)。全可选声明(ChatTopbar
  *  editorsList 同款守卫先例):旧测试桩/旁路 conn 缺名=不订阅不渲染,零牵连 */
-export interface ChannelInfoBarConn {
+interface ChannelInfoBarConn {
   channelBindings?(): Promise<{ bindings: ChannelBindingMsg[] }>;
   settingsChannels?(): Promise<{ channels: ChannelConfigMsg[]; warnings: string[] }>;
   workspaces?(): Promise<WorkspaceRow[]>;

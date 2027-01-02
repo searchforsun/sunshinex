@@ -1,7 +1,7 @@
 /** 可滚容器上下缘渐隐判定（纯函数）：仅当内容真可纵向滚动时启用；
  *  顶部渐隐在滚离顶部才出现，底部渐隐在未到底时出现（到顶/到底立即隐藏）。
  *  左栏滚动区/工具·思考展开内滚/对话底部输入框上侧共用同一判据。 */
-export interface ScrollFadeState {
+interface ScrollFadeState {
   readonly top: boolean;
   readonly bottom: boolean;
 }

@@ -6,7 +6,7 @@ import type { ChatEntry } from '../../chat-reducer';
 /** 输入框上下文建议(Codex Composer predictions 同向)：assistant 回复收束后输入框为空并空闲
  *  一段时间，生成本轮上下文的下一句建议；浅色 ghost 显示，Tab 接受为可编辑草稿（不自动发送），
  *  输入/Esc/轮次变化即取消。每轮上下文只请求一次，避免空闲期重复消耗模型调用。 */
-export const SUGGEST_IDLE_MS = 1200;
+const SUGGEST_IDLE_MS = 1200;
 const MODE_IDLE_MS = (import.meta as { env?: { MODE?: string } }).env?.MODE === 'test' ? 0 : SUGGEST_IDLE_MS;
 
 export function useComposerSuggestion(deps: {

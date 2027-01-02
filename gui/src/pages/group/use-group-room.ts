@@ -15,7 +15,7 @@ import { rAFConverge } from '../../ui-util';
 /** 群房间缓存（「为什么每次进入群聊都有加载的状态,不走内存吗」）：模块级按
  *  groupId 存 detail/messages/cursor/hasMore（群草稿/滚动驻留同口径）——重进即用缓存渲染
  *  （无「Group」过渡态）,轮询后台刷新;daemon 侧房间变化经 poll reset 自纠。 */
-export const groupRoomCache = new Map<string, { detail: SunxGroupDetail; messages: SunxRoomMessage[]; cursor: number; hasMore: boolean }>();
+const groupRoomCache = new Map<string, { detail: SunxGroupDetail; messages: SunxRoomMessage[]; cursor: number; hasMore: boolean }>();
 /** 群聊滚动位置驻留（「上次显示到哪里,再切回时定位到哪里,不要一直定位到底部」）：
  *  模块级按 groupId 存「锚消息 seq+视口内偏移+scrollTop 兜底」（群草稿驻留同口径）——群条目带
  *  content-visibility 估算高度,裸 scrollTop 回放会被水合顶偏,恢复走锚节点对齐+rAFConverge 收敛。 */

@@ -30,7 +30,7 @@ export interface Palette {
   readonly tokens: PaletteTokens;
 }
 
-export interface PaletteTheme {
+interface PaletteTheme {
   readonly family: string;
   /** 配色名=词库 key（亮/暗共享；代码主题跨极性变体名由该 key+方向后缀合成） */
   readonly name: MessageKey;
@@ -200,9 +200,4 @@ export function mixHex(a: string, b: string, t: number): string {
   const pb = parseInt(b.slice(1), 16);
   const ch = (shift: number): number => Math.round(((pa >> shift) & 255) * t + ((pb >> shift) & 255) * (1 - t));
   return `#${[16, 8, 0].map((s) => ch(s).toString(16).padStart(2, '0')).join('')}`;
-}
-
-/** 某模式下的指定配色（供语义主题/预览读取） */
-export function paletteTokenOf(mode: ThemeMode, id: string): PaletteTokens {
-  return byId(mode, id).tokens;
 }

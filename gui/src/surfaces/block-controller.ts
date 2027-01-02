@@ -6,7 +6,7 @@ import { salvageUpdateComponents } from './draft-salvage';
 import type { A2uiActionEnvelope, SurfaceErrorInfo, SurfaceOrigin } from './protocol';
 import { createSurfaceRuntime, toActionEnvelope, type SurfaceRuntime } from './runtime';
 
-export interface SurfaceBlockSnapshot {
+interface SurfaceBlockSnapshot {
   version: number;
   surfaces: readonly SurfaceModel<ReactCatalogComponent>[];
   errors: readonly SurfaceErrorInfo[];

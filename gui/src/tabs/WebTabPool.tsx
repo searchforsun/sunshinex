@@ -37,7 +37,7 @@ export const poolKey = seatKey;
 export const WEB_TAB_POOL_MAX = 6;
 
 /** CDP/agent 驱动租约窗:onActivate(builtin:activate-webcontents)在此窗内视为活跃租约 */
-export const WEB_TAB_DRIVER_LEASE_MS = 60_000;
+const WEB_TAB_DRIVER_LEASE_MS = 60_000;
 
 /** 4C-1 驱逐计划纯面(单测锚):挂载 guest 键集按 lastTouch 旧→新出,数量=溢出数;
  *  visibleKey/activeKey/runningSeats 会话座/驱动租约窗内者全数豁免;全受保护 → 返回空

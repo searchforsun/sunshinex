@@ -36,7 +36,7 @@ import type { RemoteHost, RemoteHostInput } from '../connection-types';
  */
 
 /** 创建模式 props(initial 缺省):onCreate 必选,T12 DirPicker 内联卡消费形 */
-export interface RemoteHostCreateProps {
+interface RemoteHostCreateProps {
   /** 编辑模式预填(缺席=创建模式)——判别键 */
   initial?: undefined;
   /** 创建主机档案(POST /remote/hosts 封装);失败抛 Error(服务端中文透错误行) */
@@ -52,7 +52,7 @@ export interface RemoteHostCreateProps {
 }
 
 /** 编辑模式 props(initial 在场):预填+onUpdate(patch)——T13 设置 pane 编辑复用同一字段面 */
-export interface RemoteHostEditProps {
+interface RemoteHostEditProps {
   /** 编辑模式预填行(serve 投影——口令只有布尔位,永不回显) */
   initial: RemoteHost;
   /** 部分更新(PATCH /remote/hosts/:id 封装;缺省字段不动);失败抛 Error(409 重名/400 形状) */
@@ -66,7 +66,7 @@ export interface RemoteHostEditProps {
   onCreateInChat?: () => void;
 }
 
-export type RemoteHostFormProps = RemoteHostCreateProps | RemoteHostEditProps;
+type RemoteHostFormProps = RemoteHostCreateProps | RemoteHostEditProps;
 
 /** host 档拆分单点(ProjectSelect hostOwn 同消费):按**最后一个 @** 解析 `_USER@HOST` 形态(用户名/主机各回其位;用户名段本身
  *  可含 @ 的罕见形态也正确取尾段为主机);无 @ → 用户名空+主机原样(兼容历史裸别名档) */

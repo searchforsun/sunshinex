@@ -13,7 +13,7 @@ import type { ClosedTab, TabInstance, TabTypeId } from './tab-state';
  * 点击任意项由宿主原地把新标签页变成对应页签(空侧栏直显态则常规开签)。
  * 欢迎页按可见性单点收窄(浏览器恒可、终端仅开发者);最近记录取自当前座的打开中+最近关闭页签。
  */
-export interface NewTabPageProps {
+interface NewTabPageProps {
   readonly isWelcome: boolean;
   readonly dev: boolean;
   readonly hiddenTabIds?: ReadonlySet<string>;

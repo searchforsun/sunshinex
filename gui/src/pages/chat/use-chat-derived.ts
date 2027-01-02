@@ -265,14 +265,14 @@ export function runFooterMapOf(entries: ChatEntry[], status: ChatState['status']
 /** runFooter 投影的引用稳定化:流式帧每帧换 entries,逐渲染 new Map 令组级 memo 比较器恒失配
  *  (可见窗全量重渲);此包装在键值对浅等时复用旧 Map(条目引用由 reducer 保稳定,浅等=语义等值),
  *  配对真变(段收口/封条)才换身份。O(map) 每帧,可忽略 */
-export function runFooterMapOfStable(prev: ReadonlyMap<string, ChatEntry>, entries: ChatEntry[], status: ChatState['status']): ReadonlyMap<string, ChatEntry> {
+function runFooterMapOfStable(prev: ReadonlyMap<string, ChatEntry>, entries: ChatEntry[], status: ChatState['status']): ReadonlyMap<string, ChatEntry> {
   const next = runFooterMapOf(entries, status);
   if (prev.size !== next.size) return next;
   for (const [k, v] of next) if (prev.get(k) !== v) return next;
   return prev;
 }
 
-export interface RunFooterInput {
+interface RunFooterInput {
   readonly entries: ChatEntry[];
   readonly structureVersion: number;
   readonly seedGen: number;
@@ -305,7 +305,7 @@ export function useRunFooterOfStable(input: RunFooterInput): ReadonlyMap<string,
 }
 
 /** 4B-1 冻结派生共用了输入面:entries 经 ref 快照,依赖只列结构键(structureVersion+seedGen) */
-export interface FrozenDerivedInput {
+interface FrozenDerivedInput {
   readonly entries: ChatEntry[];
   readonly structureVersion: number;
   readonly seedGen: number;
@@ -345,7 +345,7 @@ export function useCommandRunning(input: FrozenDerivedInput & { readonly status:
   );
 }
 
-export interface TurnLatestInput {
+interface TurnLatestInput {
   readonly entries: ChatEntry[];
   readonly structureVersion: number;
   readonly seedGen: number;

@@ -1,6 +1,6 @@
 import type { SurfaceManager } from './manager';
 
-export interface A2uiFenceSource {
+interface A2uiFenceSource {
   offset: number;
   code: string;
 }
@@ -8,7 +8,7 @@ export interface A2uiFenceSource {
 const FENCE_LINE = /^( {0,3})(`{3,}|~{3,})(.*)$/;
 
 /** 从 markdown 原文提取全部 a2ui 围栏（含未闭合尾围栏），offset=围栏起始绝对偏移。 */
-export function extractA2uiFences(md: string): A2uiFenceSource[] {
+function extractA2uiFences(md: string): A2uiFenceSource[] {
   const normalized = md.replace(/\r\n?/g, '\n');
   const out: A2uiFenceSource[] = [];
   let inFence = false;

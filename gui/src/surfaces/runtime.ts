@@ -12,13 +12,13 @@ export interface SurfaceAgentFunctionCall {
   callFunction: { '@call': string; catalogId: string; args: Record<string, unknown> };
 }
 
-export interface SurfaceRendererFunctionResponse {
+interface SurfaceRendererFunctionResponse {
   functionCallId: string;
   value?: unknown;
   error?: { code: string; message: string };
 }
 
-export interface SurfaceRuntimeOptions {
+interface SurfaceRuntimeOptions {
   catalogs: Catalog<ComponentApi, FunctionImplementation>[];
   onAction?: (action: ActionPayload) => void | Promise<void>;
   onError?: (err: SurfaceErrorInfo) => void;

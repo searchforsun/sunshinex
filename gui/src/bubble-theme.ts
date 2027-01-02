@@ -7,13 +7,13 @@ import { notifyUiPref } from './ui-pref-sync';
 import { currentPalette, mixHex, PALETTE_THEMES, type ThemeMode } from './palette';
 import type { MessageKey } from './i18n';
 
-export interface BubbleTokens {
+interface BubbleTokens {
   readonly bg: string;
   readonly fg: string;
   readonly muted: string;
 }
 
-export interface BubbleTheme {
+interface BubbleTheme {
   readonly id: string;
   readonly mode: ThemeMode;
   /** 气泡主题名=词库 key（渲染期 msg 求值） */

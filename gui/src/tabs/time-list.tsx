@@ -10,7 +10,7 @@ import { msg } from '../i18n';
 const p2 = (n: number): string => String(n).padStart(2, '0');
 const keyOfDate = (d: Date): string => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
 
-export interface DateGroup<T> {
+interface DateGroup<T> {
   readonly key: string;
   readonly label: string;
   readonly items: readonly T[];

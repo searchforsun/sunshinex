@@ -15,7 +15,7 @@ import type { CreatorTarget } from './settings/create-in-chat';
  *   内容不跨文件写；GlobalRules 原文保留在途换新=「重新读取以磁盘为准」语义）
  * 手动「重新读取」恒不清场（两面同：编辑中途弃改回磁盘现值，代守卫弃迟到应答）。
  */
-export interface RawEditorOpts {
+interface RawEditorOpts {
   read: () => Promise<{ content: string | null }>;
   write: (content: string) => Promise<void>;
   /** 自动回显 effect 依赖面（mount + 各面信号） */

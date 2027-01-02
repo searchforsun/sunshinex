@@ -20,7 +20,7 @@ export type BooleanPrefKey =
   | 'composerSuggestion'
 ;
 
-export interface BooleanPref {
+interface BooleanPref {
   readonly key: BooleanPrefKey;
   /** 公共档/localStorage 键（ui-pref-sync LOCAL_KEYS 布尔段自此生成） */
   readonly lsKey: string;
@@ -154,7 +154,7 @@ const PREFS: Record<BooleanPrefKey, BooleanPref> = {
   composerSuggestion: createBooleanPref({ key: 'composerSuggestion', lsKey: 'sunshinex.composer-suggestion', defaultOn: true }),
 };
 
-export const BOOLEAN_PREF_KEYS: ReadonlyArray<BooleanPrefKey> = Object.keys(PREFS) as BooleanPrefKey[];
+const BOOLEAN_PREF_KEYS: ReadonlyArray<BooleanPrefKey> = Object.keys(PREFS) as BooleanPrefKey[];
 
 /** 模块壳取实例（各偏好模块薄壳经此再导出既有具名 API，read/apply 签名零变化） */
 export function booleanPref(key: BooleanPrefKey): BooleanPref {

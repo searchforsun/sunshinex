@@ -67,7 +67,7 @@ export function mergeTodoBatches(batches: ReadonlyArray<TodoBatch>): TodoBatch[]
  *  逐 id 经映射解析 kind(exec=后台命令;undefined kind 或 spawn=子智能体;未入映射=不可辨)。
  *  'exec'/'agent'=全类;'mixed'=显式数组混类或有可辨有不可辨;'any'=taskIds 非数组(含 null=等全部);
  *  'unknown'=显式数组但无一可辨(回落泛称「等待任务」) */
-export type WaitClass = 'exec' | 'agent' | 'mixed' | 'any' | 'unknown';
+type WaitClass = 'exec' | 'agent' | 'mixed' | 'any' | 'unknown';
 
 /** 后台任务 id → 转录映射引用(名/提示词/类别):exec=后台命令、subagent=子智能体、undefined kind=未入映射。
  *  等待行类型动词/聚合头分型/子智能体页共用此形。id=映射键(账本 taskId=wire subagentTaskId)

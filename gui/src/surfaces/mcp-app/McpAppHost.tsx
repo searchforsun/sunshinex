@@ -15,7 +15,7 @@ interface JsonRpcRequest {
   error?: unknown;
 }
 
-export interface McpAppHostProps {
+interface McpAppHostProps {
   server: string;
   resourceUri: string;
   conn: Connection;

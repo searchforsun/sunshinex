@@ -4,7 +4,7 @@ import type { Connection } from '../../connection-api';
 
 const McpAppHostLazy = lazy(() => import('./McpAppHost').then((m) => ({ default: m.McpAppHost })));
 
-export interface McpAppBlockProps {
+interface McpAppBlockProps {
   readonly server: string;
   readonly resourceUri: string;
   readonly conn: Connection;

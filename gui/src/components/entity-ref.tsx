@@ -20,7 +20,7 @@ import type { RefItem } from '../ref-palette';
  *   skill:/cmd:。磁盘路径一律不判实体（路径=文件芯片）。
  */
 
-export type EntityRefKind =
+type EntityRefKind =
   | 'session'
   | 'remote'
   | 'sunx'
@@ -98,7 +98,7 @@ function decodeHrefSafe(raw: string): string {
 }
 
 /** Markdown 链接目标编码：统一正斜杠，仅转义会截断链接的空白与括号，保留盘符/路径/中文可读性 */
-export function encodeEntityHrefPath(raw: string): string {
+function encodeEntityHrefPath(raw: string): string {
   return raw
     .replace(/\\/g, '/')
     .replace(/[\s()<>]/g, (ch) => encodeURIComponent(ch));
@@ -233,10 +233,6 @@ export function entityRefRegister(token: string, ref: EntityRef): void {
   entityRefRegistry.set(token, ref);
   indexMentionLabel(ref);
   persistEntityRegistry();
-}
-
-export function entityRefConsume(token: string): void {
-  if (entityRefRegistry.delete(token)) persistEntityRegistry();
 }
 
 export function lookupEntityRef(token: string, ledger?: ReadonlyMap<string, EntityRef>): EntityRef | undefined {

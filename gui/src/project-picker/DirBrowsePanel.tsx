@@ -22,7 +22,7 @@ import type { DirPickerResp } from '../connection';
  * props 仅 {load, onConfirm, hiddenToggle?}——挂载即首载缺省路径（远程=服务端 '/',本地=home）。
  */
 
-export interface DirBrowsePanelProps {
+interface DirBrowsePanelProps {
   /** 取数单点:入参 path 缺省=数据源缺省起径(本地 home/远程根) */
   load: (path?: string) => Promise<DirPickerResp>;
   /** 确认:回抛所选目录(自定义非空优先);hideConfirm 臂可缺(确认上移弹窗 footer) */

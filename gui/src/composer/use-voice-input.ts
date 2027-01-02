@@ -95,7 +95,7 @@ function composeDraft(base: string, caret: number, appended: string, interim: st
   return { text, pin: head.length };
 }
 
-export interface VoiceInputDeps {
+interface VoiceInputDeps {
   /** 当前草稿(经 ref 桥供事件回调取当拍值) */
   readonly input: string;
   readonly setValue: Dispatch<SetStateAction<string>>;
@@ -109,7 +109,7 @@ export interface VoiceInputDeps {
   readonly streamRecorderFactory?: () => VoiceStreamRecorder;
 }
 
-export interface VoiceInput {
+interface VoiceInput {
   /** 环境是否可用(消费面 supported=false 即不渲染按钮;桌面为 settings 惰检结果) */
   readonly supported: boolean;
   readonly listening: boolean;

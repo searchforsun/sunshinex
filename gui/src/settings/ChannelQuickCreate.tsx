@@ -13,7 +13,7 @@ import type { QuickCreateBeginMsg, QuickCreatePollMsg } from '../connection-api'
  *   零手输);denied/expired/error 显状态行+重试钮(attempt 自增重走 begin)。
  * 纯状态机件:轮询循环本组件自持(卸载/重试即废),宿主只接凭证回调。
  */
-export interface ChannelQuickCreateConn {
+interface ChannelQuickCreateConn {
   quickCreateBegin?(): Promise<QuickCreateBeginMsg>;
   quickCreatePoll?(deviceCode: string): Promise<QuickCreatePollMsg>;
 }

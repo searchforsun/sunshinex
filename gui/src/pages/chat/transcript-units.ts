@@ -37,7 +37,7 @@ export interface UnitSpan {
 }
 
 /** MCP Apps 工具结果自带可交互资源：工具行随段折叠，HTML 另出独立正文块 */
-export function isInteractiveToolEntry(e: ChatEntry): boolean {
+function isInteractiveToolEntry(e: ChatEntry): boolean {
   return e.kind === 'tool' && e.ui !== undefined;
 }
 
@@ -232,7 +232,7 @@ export function unitEstimate(kind: UnitKind, entryKind?: ChatEntry['kind'], est?
 
 /** 块间纵向间距(.chat flex gap:8px)——高度模型必须计入:spacer 与已挂块互换时
  *  实际占位=高+间距,漏计则每次换界差 8px×块数、回钉改 scrollTop=滚动条上下抖动 */
-export const UNIT_GAP = 8;
+const UNIT_GAP = 8;
 /** 块在流内的占用(高+间距);整段折叠(seg 高 0)margin-top:-8px 抵消前一个 gap,占用 0 */
 export function unitExtent(u: UnitSpan, h: number): number {
   return u.kind === 'seg' && u.est === 0 ? 0 : h + UNIT_GAP;

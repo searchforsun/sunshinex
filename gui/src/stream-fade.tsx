@@ -170,7 +170,7 @@ export function wrapRangeText(text: string, at: number, chunks: readonly StreamF
   return out.length === 1 ? out[0] : out;
 }
 /** 纯文本时间片渐显包装（输入框建议等无 markdown 结构的面复用正文同款时间线） */
-export function wrapPlainStreamFade(
+function wrapPlainStreamFade(
   text: string,
   prev: StreamFadeState = EMPTY_STREAM_FADE,
   now: number = streamClock(),

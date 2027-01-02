@@ -29,9 +29,9 @@ export const SPRITE_SCALE = 2;
 /** 边界像素每轴子采样数（8×8 = 64 子样本 / 2× 像素，等效每 CSS 像素 256 样本） */
 const SUPERSAMPLE = 8;
 
-export type Rgba = readonly [number, number, number, number];
+type Rgba = readonly [number, number, number, number];
 
-export interface CoverageGrid {
+interface CoverageGrid {
   readonly size: number;
   readonly slice: number;
   /** 每像素落入外轮廓的覆盖率（0..255） */
@@ -341,7 +341,7 @@ export function shadeCoverageGrid(
 }
 
 /** 判定当前环境是否已由 Electron 主进程接管 CPU 解析光栅化 */
-export function hasShellCpuRaster(): boolean {
+function hasShellCpuRaster(): boolean {
   return typeof window !== 'undefined' && window.sunshinexWindow?.cpuRaster === true;
 }
 

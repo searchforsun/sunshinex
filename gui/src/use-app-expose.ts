@@ -96,7 +96,7 @@ function exposePreSyncOf(conn: Connection | null): Promise<unknown> | null {
 }
 
 /** 远程访问门面态（呈现件 ExposeConnectGate 的宿主状态机形） */
-export interface ExposeGateState {
+interface ExposeGateState {
   step: 0 | 1 | 2 | 3;
   status: 'active' | 'ready' | 'failed';
   hint?: string;

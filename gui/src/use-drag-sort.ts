@@ -7,13 +7,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { dragItemStyle, measureDragSnapshot, type DragAxis, type DragRange, type DragSnapshot } from './drag-sort';
 
-export interface DragSortState extends DragRange {
+interface DragSortState extends DragRange {
   readonly tag: unknown;
   /** 已交提交端落序(drop 已回);holdOnDrop 面在服务确认落位前保持让位帧 */
   readonly committed?: boolean;
 }
 
-export interface DragSort {
+interface DragSort {
   readonly drag: DragSortState | null;
   /** 拖拽期项样式(让位位移+过渡;tag 用于多清单面只染本清单) */
   readonly style: (i: number, tag?: unknown) => import('react').CSSProperties | undefined;

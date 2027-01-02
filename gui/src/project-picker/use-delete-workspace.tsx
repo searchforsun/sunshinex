@@ -7,13 +7,13 @@ import { CardCopy } from '../components/project-row-ui';
 import { ModalShell } from '../components/modal-shell';
 import { BusyContent } from '../components/busy';
 
-export interface WorkspaceDeleteRefs {
+interface WorkspaceDeleteRefs {
   sessions: { count: number; items: Array<{ title: string; kind: string; parent: string; platform: string }> };
   channels: Array<{ name: string; platform: string }>;
 }
 
 /** 删除工作区项目连接面（ProjectSelect 下拉行菜单与侧栏项目组头 ⋯ 菜单共用单点） */
-export interface DeleteWorkspaceConn {
+interface DeleteWorkspaceConn {
   workspaceRefs?(slug: string): Promise<WorkspaceDeleteRefs>;
   deleteWorkspace?(slug: string): Promise<{ ok: true }>;
 }

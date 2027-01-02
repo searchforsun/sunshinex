@@ -65,7 +65,7 @@ export function useWelcomePersistedModel(modelChoices: Array<{ id: string; effor
 
 /** 欢迎页权限档持久（同模型/强度/项目键族）：上次选择挂载即读回，发送建会话随档应用；
  *  隐私模式读失败回落 full-access、写失败静默。 */
-export type WelcomeApprovalMode = 'read-only' | 'acceptEdits' | 'full-access' | 'plan';
+type WelcomeApprovalMode = 'read-only' | 'acceptEdits' | 'full-access' | 'plan';
 const WELCOME_MODES: ReadonlyArray<WelcomeApprovalMode> = ['read-only', 'acceptEdits', 'full-access', 'plan'];
 export function useWelcomePersistedMode(): {
   mode: WelcomeApprovalMode;

@@ -7,7 +7,7 @@ import { mixHex, PALETTE_THEMES, type PaletteTokens, type ThemeMode } from './pa
 import { entryTexts } from './i18n';
 import type { MessageKey } from './i18n';
 
-export interface CodeTokens {
+interface CodeTokens {
   readonly bg: string;
   readonly surface: string;
   readonly fg: string;

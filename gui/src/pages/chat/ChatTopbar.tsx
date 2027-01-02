@@ -33,7 +33,7 @@ import { openCreateInChat } from '../../settings/create-in-chat-bus';
  *  G14.2xx 用户裁定:常显;三钮图标统一灰色转圈(对号读作「已完成数」与计数语义相反,
  *  todoActive 本就是 in_progress+pending 之和) */
 export type DynBlockKind = 'todo' | 'plan' | 'task' | 'bgcmd' | 'bgagent';
-export interface DynBlock {
+interface DynBlock {
   kind: DynBlockKind;
   count: number;
   /** 已完成数(「1/4 待办」口径;计划/后台恒 0 不示) */
@@ -122,7 +122,7 @@ interface ChatTopbarProps {
   readonly steps: number;
   readonly running: boolean;
   /** 顶栏动态信息块(「最近两轮最后生效块」) */
-  readonly blocks?: readonly import('./ChatTopbar').DynBlock[];
+  readonly blocks?: readonly DynBlock[];
   /** /goal 目标记录(2026-12-26 用户裁定「目标芯片显示在顶栏,和后台命令和任务一起」)——
    *  最新一条入芯片(运行中=转圈+目标名;终态=Goal 旗靶+目标名+灰状态字),点击开目标页签 */
   readonly goals?: readonly import('../../../../src/types').GoalRun[];

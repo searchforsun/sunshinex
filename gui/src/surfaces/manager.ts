@@ -10,7 +10,7 @@ import type { SurfaceErrorInfo, SurfaceOrigin } from './protocol';
 import { createSurfaceRuntime, toActionEnvelope, type SurfaceAgentFunctionCall, type SurfaceRuntime } from './runtime';
 import type { SurfaceBlockBridge } from './block-controller';
 
-export interface SurfaceBlockView {
+interface SurfaceBlockView {
   blockKey: string;
   entryKey: string;
   source: string;
@@ -34,7 +34,7 @@ interface BlockFeed extends SurfaceBlockView {
   errors: SurfaceErrorInfo[];
 }
 
-export interface SurfaceManagerOptions {
+interface SurfaceManagerOptions {
   catalogs: Catalog<ComponentApi, FunctionImplementation>[];
   origin: Pick<SurfaceOrigin, 'sessionId' | 'viewScope'>;
   bridge: SurfaceBlockBridge;

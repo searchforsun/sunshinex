@@ -3,7 +3,7 @@ import type { RefObject } from 'react';
 import { zoomScale } from './ui-zoom';
 
 /** 弹层与可用边界的最小留白（视觉 px） */
-export const POPUP_EDGE_GAP = 8;
+const POPUP_EDGE_GAP = 8;
 /** 可用宽度下限（CSS px）：再窄的描述面也不至于不可读 */
 const MIN_POPUP_WIDTH = 160;
 
@@ -21,7 +21,7 @@ export function clampedPopupShift(left: number, right: number, boundsLeft: numbe
 }
 
 /** 上开弹层默认最大高度（CSS px；与 branch-pop/tall 弹层同量级） */
-export const POPUP_MAX_HEIGHT = 320;
+const POPUP_MAX_HEIGHT = 320;
 
 /** 上开弹层可用高度（CSS px）：底边到应用边界顶的距离扣留白，再收进上限 */
 export function clampedPopupMaxHeight(bottom: number, boundsTop: number, maxHeight = POPUP_MAX_HEIGHT, gap = POPUP_EDGE_GAP, scale = 1): number {

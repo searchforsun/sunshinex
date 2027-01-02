@@ -89,11 +89,11 @@ function browserDownloadFile(f: FileResp): void {
 const EMPTY_LOAD: LoadState = { file: null, error: null, loading: false };
 
 /** 面包屑项：label=显示段；dir=该段为目录时的绝对(或相对)目录路径（末段文件无 dir） */
-export interface FilesBreadcrumbItem { readonly label: string; readonly dir?: string; }
+interface FilesBreadcrumbItem { readonly label: string; readonly dir?: string; }
 
 /** G14.119 面包屑分段（并带目录路径供点击定位）：path 在工作区内 → [工作区目录名, ...相对段]；
  *  区外 → 绝对段（原样）。win/posix 双分隔归一后再比对（daemon 回路径分隔符随平台）。 */
-export function breadcrumbItems(path: string, root: string | undefined): FilesBreadcrumbItem[] {
+function breadcrumbItems(path: string, root: string | undefined): FilesBreadcrumbItem[] {
   const norm = path.replace(/\\/g, '/');
   const sep = path.includes('\\') ? '\\' : '/';
   if (root !== undefined && root !== '') {

@@ -1,7 +1,7 @@
 /** Sunx 群聊 composer 选择面持久（按群独立：模型/思考强度/权限档）。
  *  群聊发送时这些选择随 `sunxGroupSend` 逐目标下发；页面侧按 groupId 落 localStorage，
  *  切群/重启/重开群聊仍保持上次选择（「跟随会话持久化」）。 */
-export interface GroupComposerSelection {
+interface GroupComposerSelection {
   model: string;
   effort: string;
   mode: '' | 'read-only' | 'acceptEdits' | 'full-access';

@@ -19,7 +19,7 @@ export function sessionModeLabel(mode: SessionMode): string {
 
 /** 远程 root 提示注脚（remote-workspace-ssh Task 14,spec §9）：full-access 在远程工作区将落到
  *  远端机器执行——pill 悬浮提示与权限菜单 full-access 行同源注脚（chat.mode.remoteNote 单点） */
-export function remoteModeNote(): string {
+function remoteModeNote(): string {
   return msg('chat.mode.remoteNote');
 }
 

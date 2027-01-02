@@ -8,7 +8,7 @@ import { notifyUiPref } from './ui-pref-sync';
 import { isSystemFontAvailable } from './font-availability';
 import type { MessageKey } from './i18n';
 
-export interface CodeFontPreset {
+interface CodeFontPreset {
   readonly id: string;
   /** 预设名=词库 key（渲染期 msg 求值） */
   readonly label: MessageKey;
@@ -20,7 +20,7 @@ export interface CodeFontPreset {
 const CJK_FALLBACK = `'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', monospace`;
 
 /** 与 app.css :root --font-mono 缺省栈一致（default 预设清空内联覆写回落此值） */
-export const DEFAULT_CODE_FAMILY = `'Geist Mono', ui-monospace, 'SFMono-Regular', 'SF Mono', menlo, consolas, ${CJK_FALLBACK}`;
+const DEFAULT_CODE_FAMILY = `'Geist Mono', ui-monospace, 'SFMono-Regular', 'SF Mono', menlo, consolas, ${CJK_FALLBACK}`;
 
 export const CODE_FONT_PRESETS: readonly CodeFontPreset[] = [
   { id: 'default', label: 'settings.codeFont.default', family: DEFAULT_CODE_FAMILY },

@@ -5,7 +5,7 @@ import { actionToUserMessage } from './action-text';
 import type { SurfaceCallResult } from '../../../src/types';
 import { A2UI_SUPPORTED_CATALOG_IDS, type A2uiActionEnvelope, type SurfaceActionPayload, type SurfaceDataModelPayload, type SurfaceOrigin } from './protocol';
 
-export interface SurfaceAgentFunctionCallInput {
+interface SurfaceAgentFunctionCallInput {
   requestId: string;
   surfaceId: string;
   callFunction: { '@call': string; catalogId: string; args: Record<string, unknown> };
@@ -37,7 +37,7 @@ export const SURFACE_HOST_DEFAULT: SurfaceHostBridge = {
 };
 
 /** 构造随用户提交的结构化 A2UI 动作载荷（闭集字段；正文仍走 actionToUserMessage）。 */
-export function surfaceActionPayloadOf(action: A2uiActionEnvelope, dataModel?: SurfaceDataModelPayload): SurfaceActionPayload {
+function surfaceActionPayloadOf(action: A2uiActionEnvelope, dataModel?: SurfaceDataModelPayload): SurfaceActionPayload {
   return {
     version: '1.0',
     action: {
@@ -79,7 +79,7 @@ export function useSurfaceHost(): SurfaceHostBridge {
   return useContext(SurfaceHostContext);
 }
 
-export interface SurfaceInteractionState {
+interface SurfaceInteractionState {
   pending: boolean;
   readOnly: boolean;
 }
