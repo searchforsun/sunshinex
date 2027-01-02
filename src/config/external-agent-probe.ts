@@ -34,7 +34,7 @@ const detailOf = (stderr: string, stdout: string, fallback: string): string => {
 
 /** 探测选项（CLI test --timeout-ms / serve probe/initialize body timeoutMs 动态入参）：
  *  timeoutMs 缺省读 SUNSHINEX_EXTERNAL_PROBE_TIMEOUT_MS（缺省 15s——CLI/npx 冷启动实测 >5s） */
-export interface ExternalAgentProbeOptions {
+interface ExternalAgentProbeOptions {
   timeoutMs?: number;
 }
 function resolveProbeTimeoutMs(opts?: ExternalAgentProbeOptions): number {

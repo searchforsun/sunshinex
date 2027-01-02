@@ -13,7 +13,7 @@
 import { loadGlobalSettings, loadProjectSettings, parseSettingsFile } from './settings';
 import { sanitizeRequestParams, VOICE_TRANSCRIBE_RESERVED_PARAM_KEYS, type RequestParams } from './request-params';
 
-export type VoiceModelMode = 'batch' | 'stream';
+type VoiceModelMode = 'batch' | 'stream';
 
 /** 解析产物条目（文件结构镜像 + 归一）：enabled 归一布尔（absent=true），apiKey trim 后缺席=undefined */
 export interface ParsedVoiceModel {

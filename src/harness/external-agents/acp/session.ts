@@ -28,7 +28,7 @@ import { applyCatalogUpdate, catalogFromNewSession, emptyCatalog, normalizeConfi
 
 export type SessionState = 'starting' | 'ready' | 'turn' | 'cancelling' | 'closing' | 'dead';
 
-export interface ExternalSessionInit {
+interface ExternalSessionInit {
   key: string;
   spec: ExternalAgentSpec;
   cwd: string;
@@ -41,14 +41,14 @@ export interface ExternalSessionInit {
   cancelGraceMs?: number;
 }
 
-export interface PromptOptions {
+interface PromptOptions {
   deadlineAt: number;
   signal?: AbortSignal;
   /** 事件 payload.subagent 标签（缺省=会话 key；显式 resume 到其他 spawn label 时随当前轮标签） */
   label?: string;
 }
 
-export interface PromptResult {
+interface PromptResult {
   reply: string;
   tokens: number;
   stopReason: StopReason;

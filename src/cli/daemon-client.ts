@@ -4,7 +4,7 @@ export class DaemonClientError extends Error {
   constructor(readonly code: string, message: string) { super(message); this.name = 'DaemonClientError'; }
 }
 
-export interface DaemonResponse { status: number; body: unknown }
+interface DaemonResponse { status: number; body: unknown }
 
 export async function daemonRequest(method: string, path: string, body?: unknown, opts: { timeoutMs?: number } = {}): Promise<DaemonResponse> {
   const d = readDaemonDiscovery();

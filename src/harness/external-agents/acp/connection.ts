@@ -37,7 +37,7 @@ export interface AcpConnectionHandle {
   shutdown(): Promise<void>;
 }
 
-export interface OpenAcpConnectionOptions {
+interface OpenAcpConnectionOptions {
   command: string;
   args: string[];
   cwd?: string;

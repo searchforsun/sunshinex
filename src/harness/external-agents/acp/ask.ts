@@ -17,7 +17,7 @@ import type { AskUserAnswer, AskUserRequest, AskUserSeam } from '../../../types'
 
 export type ApprovalPolicy = 'ask' | 'deny' | 'allow';
 
-export interface PermissionDecisionOpts {
+interface PermissionDecisionOpts {
   options: PermissionOption[];
   toolCall?: ToolCallUpdate | null;
   policy: ApprovalPolicy;
@@ -58,7 +58,7 @@ export async function decidePermission(opts: PermissionDecisionOpts): Promise<Re
   return picked !== undefined ? selected(picked.optionId) : cancelled;
 }
 
-export interface ElicitationDeps {
+interface ElicitationDeps {
   ask?: AskUserSeam;
   sessionLabel: string;
 }

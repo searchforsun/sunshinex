@@ -1,7 +1,7 @@
 import type { JsonSchema } from '../types';
 import type { SurfaceRpcResult } from './surface-rpc';
 
-export interface SurfaceAgentFunctionContext {
+interface SurfaceAgentFunctionContext {
   sessionId: string;
   surfaceId: string;
   catalogId: string;
@@ -10,9 +10,9 @@ export interface SurfaceAgentFunctionContext {
   userActivated?: boolean;
 }
 
-export type SurfaceAgentFunctionHandler = (args: Record<string, unknown>, ctx: SurfaceAgentFunctionContext) => unknown | Promise<unknown>;
+type SurfaceAgentFunctionHandler = (args: Record<string, unknown>, ctx: SurfaceAgentFunctionContext) => unknown | Promise<unknown>;
 
-export interface SurfaceAgentFunctionOptions {
+interface SurfaceAgentFunctionOptions {
   /** Function argument JSON Schema (subset: type/required/properties/additionalProperties/enum/minItems/maxItems/items) */
   parameters?: JsonSchema;
   /** Caller boundary; default 'rendererOnly'. 'agentOnly' is rejected for renderer calls. */

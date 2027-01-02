@@ -1,6 +1,6 @@
 import type { MessageDefinitions, MessageTable, MessageTextEntry, PluralEntry } from './types';
 
-export type ValidationIssueCode =
+type ValidationIssueCode =
   | 'INVALID_KEY'
   | 'INVALID_SURFACE'
   | 'MISSING_CONTEXT'
@@ -14,7 +14,7 @@ export type ValidationIssueCode =
   | 'MISSING_DESCRIPTION'
   | 'EMPTY_DESCRIPTION';
 
-export interface ValidationIssue {
+interface ValidationIssue {
   readonly code: ValidationIssueCode;
   readonly key: string;
   readonly locale?: string;

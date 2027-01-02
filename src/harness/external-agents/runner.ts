@@ -62,7 +62,7 @@ export interface ExternalRunRequest {
   pinned?: boolean;
 }
 
-export interface ExternalAgentRunnerDeps {
+interface ExternalAgentRunnerDeps {
   sandbox: ToolBackend;
   /** 条目清单源：缺省 loadExternalAgents()；resolve/run 每次调用实时取（spawn 非热路径，IO 可忽略），测试注入假 load */
   load?: () => { entries: ExternalAgentSpec[] };
@@ -100,7 +100,7 @@ export interface ExternalSessionView {
 }
 
 /** 外部会话打开请求（openSession）：建会话不 prompt——serve open 端点与 GUI「新建外部会话」共用入参 */
-export interface ExternalOpenRequest {
+interface ExternalOpenRequest {
   /** 配置条目 id（resolve 实时决议；cli 传输无会话面即拒） */
   id: string;
   /** 会话键（同 label 命中同档案存活会话即幂等返回） */
@@ -116,7 +116,7 @@ export interface ExternalOpenRequest {
 }
 
 /** 会话控制请求（target=会话键：label、后台任务 id 或 teammate 名；approval 在场先落审批策略） */
-export interface ExternalControlRequest {
+interface ExternalControlRequest {
   target: string;
   action: 'status' | 'set' | 'cancel' | 'close' | 'reopen';
   set?: ExternalSessionOptions | null;

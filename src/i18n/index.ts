@@ -156,7 +156,7 @@ export function describe<K extends MessageKey>(key: K, ...args: MsgArgs<K>): str
   return interpolate(raw.description, params);
 }
 
-export interface EntryTexts {
+interface EntryTexts {
   readonly text: Readonly<Record<string, string>>;
   readonly description: Readonly<Record<string, string>>;
 }

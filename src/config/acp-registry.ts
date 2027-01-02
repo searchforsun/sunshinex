@@ -16,9 +16,9 @@ import * as path from 'node:path';
 import { fail, ok, type Result } from '../result';
 import { externalRegistryFetchTimeoutMsEnv } from './termination-config';
 
-export const ACP_REGISTRY_URL = 'https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json';
+const ACP_REGISTRY_URL = 'https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json';
 
-export interface RegistryBinaryEntry {
+interface RegistryBinaryEntry {
   /** 压缩包下载地址（tar.gz/zip，原样落盘后本模块解包并定位 cmd） */
   archive: string;
   /** 包内相对命令路径（解包后按包根直连 → 唯一顶层子目录回退定位可执行） */
@@ -28,7 +28,7 @@ export interface RegistryBinaryEntry {
 }
 
 /** 分布净化产物（抓样三形闭集）；registry 的 env 键不进产物（返回契约无 env 面） */
-export type RegistryInstall =
+type RegistryInstall =
   | { kind: 'npx'; package: string; args?: string[] }
   | { kind: 'uvx'; package: string; args?: string[] }
   | { kind: 'binary'; platforms: Record<string, RegistryBinaryEntry> };
@@ -43,18 +43,18 @@ export interface AcpRegistryAgent {
 }
 
 /** 安装决议产物：npx/uvx 形零落盘直返命令行；binary 形返回解包后可执行绝对路径（可 spawn） */
-export interface RegistryInstallResult {
+interface RegistryInstallResult {
   command: string;
   args: string[];
   installDir?: string;
 }
 
-export interface RegistryFetchDeps {
+interface RegistryFetchDeps {
   fetch?: typeof fetch;
   timeoutMs?: number;
 }
 
-export interface RegistryInstallDeps {
+interface RegistryInstallDeps {
   dataDir: string;
   fetch?: typeof fetch;
   timeoutMs?: number;
@@ -157,7 +157,7 @@ function sanitizeAgent(raw: unknown): AcpRegistryAgent | undefined {
   };
 }
 
-export function parseRegistry(raw: unknown): Result<AcpRegistryAgent[]> {
+function parseRegistry(raw: unknown): Result<AcpRegistryAgent[]> {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     return fail('EXTERNAL', 'acp registry response must be a JSON object');
   }

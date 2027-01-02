@@ -3,7 +3,7 @@ export type ParamType = 'string' | 'number';
 
 export type Surface = 'label' | 'description' | 'button' | 'error' | 'notice' | 'cli' | 'tui' | 'shell';
 
-export interface MessageConstraints {
+interface MessageConstraints {
   readonly maxLength?: number;
 }
 

@@ -1,4 +1,4 @@
-export interface SubArgSchema { value?: readonly string[]; multi?: readonly string[]; bool?: readonly string[] }
+interface SubArgSchema { value?: readonly string[]; multi?: readonly string[]; bool?: readonly string[] }
 export interface ParsedSubArgs { positional: string[]; flags: Record<string, string | boolean | string[]>; bad: boolean }
 export function parseSubArgs(args: string[], schema: SubArgSchema): ParsedSubArgs {
   const value = new Set(schema.value ?? []);

@@ -94,7 +94,7 @@ function ensureMirrorDir(root: string): string {
  *  装配面残缺）；'unavailable'=拉取失败（fail-closed 已清残镜——镜像缺席，装配读面将缺档/惰性
  *  重拉再失败 502）。进程内存 per-root 单档：GET /config-mirror-state（会话信息卡徽标）与建席
  *  一次性 notice 的数据源。 */
-export type RemoteMirrorState =
+type RemoteMirrorState =
   | { state: 'ok' }
   | { state: 'incomplete'; warnings: string[] }
   | { state: 'unavailable'; error: string };

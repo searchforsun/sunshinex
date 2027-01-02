@@ -44,7 +44,7 @@ const UPSTREAM_CONNECT_TIMEOUT_MS = VOICE_STREAM_CONNECT_TIMEOUT_MS;
 const STOP_FLUSH_GRACE_MS = 8_000;
 
 /** 上游会话配置（条目解析产物直传） */
-export interface VoiceStreamSessionConfig {
+interface VoiceStreamSessionConfig {
   baseUrl: string;
   apiKey?: string;
   model: string;
@@ -52,7 +52,7 @@ export interface VoiceStreamSessionConfig {
 }
 
 /** 上游会话出口（连接面映射到 WS 帧的唯一通道） */
-export interface VoiceStreamSinks {
+interface VoiceStreamSinks {
   onPartial(text: string): void;
   onFinal(text: string): void;
   onError(error: string, detail?: string): void;
@@ -62,13 +62,13 @@ export interface VoiceStreamSinks {
 }
 
 /** 上游会话（连接面持有；sendAudio 只在 ready 后调用） */
-export interface VoiceStreamSession {
+interface VoiceStreamSession {
   sendAudio(chunk: Buffer): void;
   stop(): void;
 }
 
 /** 测试注入面：上游 ws 客户端实现（'ws' WebSocket 构造器同形——(url, options)） */
-export interface VoiceStreamDeps {
+interface VoiceStreamDeps {
   WebSocketImpl?: typeof WsClient;
   /** stop 冲刷宽限覆写（测试缩短等待） */
   stopGraceMs?: number;
@@ -248,7 +248,7 @@ export function openRealtimeTranscriptionSession(
 
 /* ---------- /voice-stream 连接面（daemon-ws upgrade 分支委托） ---------- */
 
-export interface VoiceStreamConnectionDeps {
+interface VoiceStreamConnectionDeps {
   /** voiceModels 装载面（root 选带；daemon 传 loadVoiceModels 闭包） */
   loadEntries: (root: string | null) => LoadedVoiceModels;
   /** 语音输入总闸（SUNSHINEX_VOICE_INPUT==='on' 才可开流——与 /transcribe 双闸同源） */

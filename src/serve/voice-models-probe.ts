@@ -12,7 +12,7 @@ import { appendVoiceTranscriptionForm, realtimeHeaders, upstreamErrorDetailOf, v
  * 结果仅作提示与禁用依据（GUI toast + enabled=false），不改写任何运行期协议行为。
  */
 
-export interface VoiceModelProbeInput {
+interface VoiceModelProbeInput {
   baseUrl: string;
   model: string;
   mode: 'stream' | 'batch';
@@ -20,7 +20,7 @@ export interface VoiceModelProbeInput {
   params?: RequestParams;
 }
 
-export interface VoiceModelProbeResult {
+interface VoiceModelProbeResult {
   ok: boolean;
   error?: string;
 }

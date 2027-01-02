@@ -4,9 +4,10 @@ import type { SurfaceCallResult, SurfaceCallSeam } from '../types';
 export type SurfaceRpcResult = SurfaceCallResult;
 export type { SurfaceCallSeam };
 
-export const DEFAULT_SURFACE_RPC_TIMEOUT_MS = 30_000;
+const DEFAULT_SURFACE_RPC_TIMEOUT_MS = 30_000;
 
-export interface SurfaceRpcCallFunction {
+/** agent→renderer 调用载荷形状单源（SurfaceRpcFrame.callFunction 消费） */
+interface SurfaceRpcCallFunction {
   '@call': string;
   catalogId?: string;
   args: Record<string, unknown>;
@@ -17,16 +18,12 @@ export interface SurfaceRpcFrame {
   requestId: string;
   sessionId: string;
   surfaceId: string;
-  callFunction: {
-    '@call': string;
-    catalogId?: string;
-    args: Record<string, unknown>;
-  };
+  callFunction: SurfaceRpcCallFunction;
   timeoutMs: number;
 }
 
 /** SURFACE_RPC_TIMEOUT_MS 环境槽：正值毫秒；缺席/非法回落 30s。 */
-export function surfaceRpcTimeoutMs(): number {
+function surfaceRpcTimeoutMs(): number {
   const raw = process.env.SURFACE_RPC_TIMEOUT_MS;
   if (raw === undefined || raw.trim() === '') return DEFAULT_SURFACE_RPC_TIMEOUT_MS;
   const n = Number(raw);
@@ -34,7 +31,7 @@ export function surfaceRpcTimeoutMs(): number {
 }
 
 /** 校验 GUI 回执闭集形状：`{ok:true,value}` or `{ok:false,error:{code,message}}`。 */
-export function parseSurfaceRpcReceipt(raw: unknown): SurfaceRpcResult | null {
+function parseSurfaceRpcReceipt(raw: unknown): SurfaceRpcResult | null {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
   const obj = raw as Record<string, unknown>;
   if (obj.ok === true) {
@@ -63,7 +60,7 @@ interface PendingCall {
   timer: NodeJS.Timeout;
 }
 
-export interface SurfaceRpcBrokerOptions {
+interface SurfaceRpcBrokerOptions {
   /** 向 focusSet 含目标会话的 GUI 连接发送 RPC 帧；返回投递连接数（0=无聚焦连接） */
   sendToFocus(sessionId: string, frame: SurfaceRpcFrame): number;
   timeoutMs?: () => number;

@@ -32,7 +32,7 @@ export function upstreamErrorDetailOf(e: { error?: unknown; message?: unknown; c
 }
 
 /** batch multipart 字段值形态：标量 String(v)；数组/对象 JSON.stringify；null 剔除 */
-export function voiceFormValueOf(v: RequestParamValue): string | null {
+function voiceFormValueOf(v: RequestParamValue): string | null {
   if (v === null) return null;
   if (typeof v === 'string') return v;
   if (typeof v === 'number' || typeof v === 'boolean') return String(v);

@@ -17,7 +17,7 @@ const CREDENTIAL_SUFFIXES = ['_API_KEY', '_TOKEN', '_SECRET'] as const;
 export const SUNSHINEX_PASSTHROUGH = new Set<string>([]);
 
 /** 凭据形态判定（名字维度，与值无关——不追值扫描） */
-export function isCredentialNamed(name: string): boolean {
+function isCredentialNamed(name: string): boolean {
   const upper = name.toUpperCase();
   return CREDENTIAL_SUFFIXES.some((s) => upper.endsWith(s));
 }

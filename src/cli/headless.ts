@@ -38,7 +38,7 @@ import { resolveCommandDir } from './dir-arg';
 import { assertValidFlagValues, parseArgs, resolveInvocation, usageText } from './invoke';
 import { cliVersion } from './version';
 
-export interface RunCliOptions {
+interface RunCliOptions {
   runTui?: (args: CliArgs) => Promise<void>;
 }
 

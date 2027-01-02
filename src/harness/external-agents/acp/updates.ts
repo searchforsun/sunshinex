@@ -17,12 +17,12 @@ import type {
 import type { SessionEvent } from '../../../types';
 import { TOOL_RESULT_TEXT_CAP } from '../dialects';
 
-export interface AcpConfigOptionOption {
+interface AcpConfigOptionOption {
   value: string;
   name: string;
 }
 
-export interface AcpConfigOption {
+interface AcpConfigOption {
   id: string;
   name: string;
   type: 'select' | 'boolean';
@@ -33,7 +33,7 @@ export interface AcpConfigOption {
 
 /** catalog 入参宽松 select 形态：SDK SessionConfigSelect 的 options 从「平铺数组|分组数组」二选一
  *  放宽为同数组混排（SDK 的数组级并集吞不下混合字面量），其余字段同 SDK。 */
-export interface AcpConfigOptionInputSelect {
+interface AcpConfigOptionInputSelect {
   id: string;
   name: string;
   type: 'select';
@@ -43,7 +43,7 @@ export interface AcpConfigOptionInputSelect {
   options?: Array<SessionConfigSelectOption | SessionConfigSelectGroup>;
 }
 
-export type AcpConfigOptionInput = SessionConfigOption | AcpConfigOptionInputSelect;
+type AcpConfigOptionInput = SessionConfigOption | AcpConfigOptionInputSelect;
 
 export interface AcpSessionCatalog {
   modes?: { currentModeId: string; availableModes: Array<{ id: string; name: string; description?: string }> };
@@ -133,7 +133,7 @@ function planText(entries: ReadonlyArray<Pick<PlanEntry, 'content' | 'status'>>)
   return ['Plan:', ...entries.map((e) => `- [${e.status}] ${e.content}`)].join('\n');
 }
 
-export interface UpdateEffect {
+interface UpdateEffect {
   events: SessionEvent[];
   replyText?: string;
 }

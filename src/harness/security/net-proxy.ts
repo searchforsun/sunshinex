@@ -15,7 +15,7 @@ import * as http from 'node:http';
 import * as net from 'node:net';
 import { hostAllowed, normalizeHost } from './net-rules';
 
-export interface NetProxyOptions {
+interface NetProxyOptions {
   /** 每次判定现场调用：返回当前生效的域名规则表（`*` / `**.suffix` / `*.suffix` / 精确）。 */
   hosts: () => readonly string[];
   /** 显式监听端口（测试注入口）：缺省 0 系统分配；占用端口 listen 失败经 promise reject 上抛（不静默挂起） */

@@ -2,7 +2,7 @@ import type { PromoteGate } from '../types';
 
 /** 插入转后台让路观察（spawn 竞态与 task_wait 等场景共用）：订阅 gate，pending 首次成真即 resolve；
  *  dispose 只为撤订（未触发时静默放弃，已触发无操作）——防一次性工具调用遗留监听 */
-export interface PromoteWatch {
+interface PromoteWatch {
   readonly fired: Promise<void>;
   dispose(): void;
 }

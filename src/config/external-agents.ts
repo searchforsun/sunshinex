@@ -53,7 +53,7 @@ const KNOWN_ENTRY_KEYS: ReadonlySet<string> = new Set([
   'dialect', 'approval', 'env', 'loginHint', 'probeArgs', 'model', 'mode', 'config', 'registry', 'enabled',
 ]);
 
-export interface LoadedExternalAgents {
+interface LoadedExternalAgents {
   entries: ExternalAgentSpec[];
   warnings: string[];
 }

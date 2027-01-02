@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { userConfigDir } from './env';
 
-export interface DaemonDiscoveryView {
+interface DaemonDiscoveryView {
   port: number;
   token?: string;
   pid: number;

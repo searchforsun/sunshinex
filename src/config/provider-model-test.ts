@@ -21,14 +21,14 @@ const PROVIDER_ERROR_TEXT_MAX = 300;
 const VISION_TEST_PNG_DATA_URL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKElEQVR4nO3NsQ0AAAzCMP5/un0CNkuZ41wybXsHAAAAAAAAAAAAxR4yw/wuPL6QkAAAAABJRU5ErkJggg==';
 
 /** 模型测试阶段（首个失败即回）：config=本地配置/模型定位；model=模型名实发；image=图片多模态 */
-export type ProviderModelTestStage = 'config' | 'model' | 'image';
+type ProviderModelTestStage = 'config' | 'model' | 'image';
 
 /** 模型测试结果（serve handler 200 体与 CLI `model test` 输出同形） */
 export type ProviderModelTestResult =
   | { ok: true; contextWindow?: number; image: 'ok' | 'untested' }
   | { ok: false; stage: ProviderModelTestStage; error: string; status?: number };
 
-export interface TestProviderModelOptions {
+interface TestProviderModelOptions {
   /** 源名（诊断/错误定位用） */
   name: string;
   /** 模型名（provider.models 内定位） */

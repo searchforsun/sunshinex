@@ -13,6 +13,7 @@ import { resolveImageRefs } from './image-ref';
 import type { RequestParams } from './request-params';
 import {
   MAX_REQUEST_RETRIES,
+  RETRY_BASE_DELAY_MS,
   isRetryableHttpStatus,
   isRetryableNetworkError,
   networkErrorReason,
@@ -153,7 +154,7 @@ export class OpenAIAdapter implements ModelAdapter {
     this.label = this.model;
     this.contextWindow = cfg.contextWindow ?? contextWindowEnv();
     this.timeoutMs = cfg.timeoutMs ?? 600_000;
-    this.retryDelayMs = cfg.retryDelayMs ?? 1000;
+    this.retryDelayMs = cfg.retryDelayMs ?? RETRY_BASE_DELAY_MS;
     this.effort = cfg.reasoningEffort ?? parseEffort(process.env.SUNSHINEX_REASONING_EFFORT);
     this.supportsImages = cfg.supportsImages;
     this.params = cfg.params;

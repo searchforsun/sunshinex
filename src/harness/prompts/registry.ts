@@ -37,7 +37,7 @@ export type PromptSlotId =
 export type PromptSlotTiming = 'call-time' | 'chain-tail' | 'session-frozen';
 export type PromptSlotMode = 'append' | 'replace';
 
-export interface PromptSlotDef {
+interface PromptSlotDef {
   id: PromptSlotId;
   /** 双语显示元数据（daemon wire titleEn/titleZh 来源）——词库 prompt.slot.<id>.title 经 entryTexts 成对读取 */
   title: { en: string; zh: string };
@@ -92,10 +92,10 @@ export const PROMPT_SLOTS: readonly PromptSlotDef[] = [
   { id: 'sunx-strategy', title: slotTitle('sunx-strategy'), timing: 'session-frozen', defaultBody: DEFAULT_SUNX_STRATEGY },
 ];
 
-export interface ResolvedPromptSlot { body: string; source: 'builtin' | 'global-append' | 'global-replace' | 'project-append' | 'project-replace' }
+interface ResolvedPromptSlot { body: string; source: 'builtin' | 'global-append' | 'global-replace' | 'project-append' | 'project-replace' }
 
-export interface PromptOverrideView { mode: PromptSlotMode; body: string }
-export interface PromptOverrideInspection { override: PromptOverrideView | null; warnings: string[] }
+interface PromptOverrideView { mode: PromptSlotMode; body: string }
+interface PromptOverrideInspection { override: PromptOverrideView | null; warnings: string[] }
 
 function slotDef(id: PromptSlotId): PromptSlotDef {
   const def = PROMPT_SLOTS.find((s) => s.id === id);
