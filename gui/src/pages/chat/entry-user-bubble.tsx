@@ -58,7 +58,7 @@ interface UserEntryOpts {
 /** 跨 Sunx 注入前缀剥显（「前缀加上 fromSunx」「提示添加到这里」）：md 落档/
  *  模型面保留前缀+回答提示行（链观察即来源与回信说明），气泡显示两者同剥——归因走 fromSunx
  *  字段单独渲染（Sunx 图标+名称行）。形=daemon 投递单点两分形（对等/群主，sunx-peers.ts）：
- *  `[fromSunx: <name> (<journalId>)] <text>\n\n(From another Sunx…|From the group owner…, to="<id>".)` */
+ *  `[fromSunx: <name> (<journalId>)] <text>\n\n(From another Sunx...|From the group owner..., to="<id>".)` */
 const FROM_SUNX_PREFIX = /^\[fromSunx: [^\]\n]*\] ?/;
 const FROM_SUNX_HINT = /\n+\(From (?:another Sunx, not from the user|the group owner via the group room)[^)]*\)\s*$/;
 

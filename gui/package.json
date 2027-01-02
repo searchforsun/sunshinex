@@ -7,8 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "pretest": "pnpm run typecheck && cd .. && node scripts/clean-dist.js && tsc -p tsconfig.json",
-    "test": "vitest run",
+    "pretest": "pnpm run typecheck",
+    "test": "node ../scripts/gate-run.cjs gui-test",
     "pretest:e2e": "pnpm run build",
     "test:e2e": "vitest run src/e2e.test.ts"
   },

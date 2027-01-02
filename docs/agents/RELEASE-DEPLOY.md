@@ -7,8 +7,8 @@
 
 | 层 | 命令 | 要点 |
 |----|------|------|
-| 主仓单测 | `pnpm test` | 清空编译 dist/ → `node --test` 全量；测试数据钉仓内 `.data-test`；pty.test 串行收尾（win32 conpty 与并发 daemon pty 即挂死，上游问题）+ `--test-force-exit` 兜 fs.watch 句柄迟滞 |
-| GUI 全量 | `pnpm --dir gui run test` | pretest 先 typecheck 并编译主仓；vitest 单测 + e2e（起真 daemon） |
+| 主仓单测 | `pnpm test` | 清空编译 dist/ → `node --test` 全量；测试数据钉仓内 `.data-test`；pty.test 串行收尾（win32 conpty 与并发 daemon pty 即挂死，上游问题）+ `--test-force-exit` 兜 fs.watch 句柄迟滞。经 `scripts/gate-run.cjs` 门链互斥锁整程持锁（`.gate-lock`）：并发门链后到方 fast-fail 上屏持锁者后退出，死进程/超龄 4h 残锁自动接管——多会话并发互删共享产物（T20）由锁根除 |
+| GUI 全量 | `pnpm --dir gui run test` | pretest 先 typecheck；vitest 单测 + e2e（起真 daemon）经 gate-run `gui-test` 链整程持锁（含主仓 clean-dist+tsc 编译段——e2e 运行期 spawn 主仓 dist 产物） |
 | GUI e2e 单跑 | `pnpm --dir gui run test:e2e` | pretest 先构建 dist-gui；主仓 dist 须先在 |
 | 桌面壳 | `pnpm --filter sunshinex-shell run test`；冒烟 `pnpm shell:smoke` | 冒烟 = electron 真启动→加载→有序退，退出码判过 |
 | 真实模型 e2e | `node scripts/e2e-real.mjs` | 手动门（花真金 token）：真适配器/流式/工具链/安全链全链唯此能验；需 providers 条目 apiKey 已配密钥 |

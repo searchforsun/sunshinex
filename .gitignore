@@ -8,6 +8,8 @@ dist-remote/
 .npm-cache/
 .data/
 .data-test/
+# 门链互斥锁（scripts/gate-run.cjs，T20 根修）：运行时锁文件不入库
+.gate-lock
 *.log
 .DS_Store
 .superpowers/
