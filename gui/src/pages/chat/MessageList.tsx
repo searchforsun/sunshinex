@@ -15,6 +15,7 @@ import { useUsageStats } from '../../usage-stats';
 import { dayUnitSpans, firstUnitAt, prefixOffsets, reuseUnchangedSpans, sliceRange, unitEstimate, unitExtent, unitIndexOfEntryOf } from './transcript-units';
 import type { UnitSpan } from './transcript-units';
 import { rememberUnitHeight, unitHeightsFor } from './unit-heights';
+import { LAYOUT_FREE, RENDER_WINDOW_IDLE_STEP, useTranscriptWindow } from './use-transcript-window';
 import { anchorDelta, markProgBottom, unitAnchorAtTop } from './use-chat-scroll';
 import { peekScrollAnchor } from './scroll-mem';
 import { useViewScope } from './row-view-memory';
@@ -26,18 +27,6 @@ import { useMessageCallbacks } from './use-message-callbacks';
 import { useMessageRenderers } from './use-message-renderers';
 import type { DayGroup, MessageListProps, TranscriptModel } from './message-list-types';
 
-/** D48 尾部窗口:会话流只全量渲染尾部窗口条目,更早条目折叠为头部「显示更早」行渐进回放
- *  (对齐主仓 TUI tail-rewrite 上限口径;立项与切点回退设计见 docs/superpowers/plans/
- *  2026-10-23-messagelist-tail-window.md) */
-const RENDER_WINDOW_DEFAULT = 80; // 「切会话不要卡,先进视口再平滑补齐」:入口窗口缩到视口级
-// (原 600 条整表同步渲染=重会话进入即长帧),余量由下方空闲分批回放逐批补齐,上限不变
-const RENDER_WINDOW_STEP = 300; // 手动回放步进(「显示更早」钮/滚顶回放,用户显式动作取大批)
-// 空闲回放步进(批小让主线程,交互可抢占;上限仍 600)。
-// 「回放速度快一些,跨度小一些」:60→24 缩跨度(单批挂载量≈1/2.5),调度 timeout 500→150、
-// setTimeout 兜底 64→32 提频——总填速反升(24 行/150ms≈160 行/s > 60 行/500ms),视觉由
-// 大块跳变变平滑渐进
-const RENDER_WINDOW_IDLE_STEP = 24;
-export const RENDER_WINDOW_MAX = 600; // 空闲回放天花板(沿旧入口窗口预算);超出部分仍走手动/滚顶回放
 /** 4A-6 空集单点:liveRunSegs 未折叠面恒返本值(引用稳定)——流式逐帧 new Set 会换新 renderUnit,
  *  击穿 UnitView memo(整窗历史块逐帧全量重渲) */
 const EMPTY_STRING_SET: ReadonlySet<string> = new Set();
@@ -50,19 +39,18 @@ function setSignature(set: ReadonlySet<string>): string {
   return Array.from(set).sort().join(',');
 }
 
-/** 虚拟窗口旁路闸(结构性改造):jsdom 无布局(clientHeight=0 / gBCR 全零),切片模型
- *  无从测量——整窗逐块直渲(测试面语义不变);真浏览器(Chromium/Electron)走虚拟窗口 */
-const LAYOUT_FREE = typeof window !== 'undefined' && typeof window.navigator !== 'undefined' && /jsdom/i.test(window.navigator.userAgent);
 /** 视口上下各多挂一屏内容(滚动提前就位,避免白块;估算误差由实测回钉吸收) */
 const VIRTUAL_OVERSCAN = 900;
 /** 切片滞回安全边:视口离已挂载覆盖区边界还剩这么多 px 时不重算切片 */
 const RANGE_EDGE_MARGIN = 240;
 
 export type { MessageListProps } from './message-list-types';
+// RENDER_WINDOW_MAX 再导出保消费面(Chat.tsx 渲染窗缓存缺省值)import 零改动——message-list-types 纯类型叶判例同形
+export { RENDER_WINDOW_MAX } from './use-transcript-window';
 
 /** 会话流列表(拆分面,宿主=虚拟化互锁核+窗口/派生/滚动编排;类型叶/呈现件叶/回调稳定化叶/
- *  行渲染叶见 message-list-types / message-list-parts / use-message-callbacks /
- *  use-message-renderers,D73 立项批一)——空态/按日分组/段折叠聚合
+ *  行渲染叶/渐进回放窗叶见 message-list-types / message-list-parts / use-message-callbacks /
+ *  use-message-renderers / use-transcript-window,D73 立项批一+留观出叶批二)——空态/按日分组/段折叠聚合
  *  (ToolSegBlock)/run·user·assistant 行派发/运行状态行。滚动容器 ref 与贴底旁路 ref 留宿主
  *  (归底 effects 消费),onScroll 存档逻辑留宿主经 props 注入;tool 行全走 entry
  *  字段(callIdOf 寻址注入保留)。 */
@@ -79,63 +67,18 @@ export function MessageList(props: MessageListProps): JSX.Element {
   const viewScope = useViewScope(sessionId);
   useSurfaceTranscriptReplay({ entries, sessionId, journalId, viewScope, structureVersion, seedGen });
   const concise = useConciseMode();
-  /** D48 尾部窗口:窗口外更早条目折叠为头部「显示更早」行;切点回退见下方。
-   *  初值恒为入口窗(视口级)——同步整段挂载缓存窗的成本在 DOM 挂载本身(实测 80 条富文本
-   *  ≈214ms、500 条≈1075ms,元素树缓存命中也不省),首帧必须轻。「切回不要重分段」由
-   *  目标窗+后台补齐兑现:缓存窗仅作 pump 目标(targetRef),首帧只挂入口窗,空闲分批爬到
-   *  目标(24/32ms,底部阅读态下上方增长不可见),视觉上无重新分段、首帧恒定轻 */
-  const cachedWindow = Math.min(Math.max(props.initialRenderWindow ?? RENDER_WINDOW_MAX, RENDER_WINDOW_DEFAULT), RENDER_WINDOW_MAX);
-  const [visibleCount, setVisibleCount] = useState(RENDER_WINDOW_DEFAULT);
-  /** 窗口目标(pump 上限):挂载取缓存窗(无缓存=600 预暖,冷会话行为不变);手动/滚顶回放抬升 */
-  const windowTargetRef = useRef(cachedWindow);
-  /** 最近一次用户滚动时刻(空闲回放让路判据:滚动进行中不挂载更早条目) */
-  const lastScrollAtRef = useRef(0);
-  /** 渐进回放视口锚定(元素锚):展开前记「视口顶缘压住的第一个内容块」,挂载后
-   *  把它顶回原视口位——只补上方生长,下方增量零项(高度差值补偿会把流式在视口下方的生长
-   *  错算进去,运行中每拍回放都被往下推)。锚块丢失(流式重排换实例)即弃手动回钉交原生锚定,永不反向拖拽 */
-  const expandAnchorRef = useRef<{ node: Element; top: number } | null>(null);
-  const captureAnchor = (): void => {
-    const el = chatScrollRef.current;
-    if (el === null) {
-      expandAnchorRef.current = null;
-      return;
-    }
-    const cTop = el.getBoundingClientRect().top;
-    let found: { node: Element; top: number } | null = null;
-    for (const child of el.children) {
-      if (child.classList.contains('sx-rail')) continue; // 左侧刻度条 sticky 悬浮不参与内容流,恒不为锚
-      if (child.classList.contains('chat-spacer')) continue; // 虚拟窗口占位条不是内容
-      const r = child.getBoundingClientRect();
-      if (r.bottom > cTop) {
-        found = { node: child, top: (r.top - cTop) / zoomScale() };
-        break;
-      }
-    }
-    expandAnchorRef.current = found;
-  };
-  useLayoutEffect(() => {
-    const saved = expandAnchorRef.current;
-    if (saved === null) return;
-    expandAnchorRef.current = null;
-    const el = chatScrollRef.current;
-    if (el === null) return;
-    // 贴底态(「切回后划不到底/看不到运行行」):后台补齐在上方插条目,元素锚会
-    // 把「视图」钉住而让底部越走越远(实测距底 94px 持续增长)——贴底时改为补齐后重新贴底;
-    // 阅读态才走元素锚(保用户正在读的那一行不动)
-    if (props.chatStickRef === undefined || props.chatStickRef.current) {
-      el.scrollTop = el.scrollHeight;
-      return;
-    }
-    if (!saved.node.isConnected) return;
-    const cTop = el.getBoundingClientRect().top;
-    const afterTop = (saved.node.getBoundingClientRect().top - cTop) / zoomScale();
-    el.scrollTop += afterTop - saved.top;
-  }, [visibleCount, chatScrollRef]);
   /** P1 回调稳定化(Task 3)域外提 use-message-callbacks(批一):ref 镜像留宿主——覆盖补挂/
    *  高度落账/窗口上抛等核心面读最新 props 同源单点;稳定包装+opt 求值在叶内,回调引用
    *  逐渲染恒定语义不变(行组件 memo 判等面不破,opt 在场透传口径原样) */
   const propsRef = useRef(props);
   propsRef.current = props;
+  /** 渐进回放窗(D48 尾部窗口)出叶 use-transcript-window(批二):窗口计数/目标/扩窗锚/
+   *  空闲回放 pump/窗口上抛逐字平迁,回吐面=下方 cut 派生、restore·reveal 扩窗路径、
+   *  滚动接线、「显示更早」钮消费席位。调用位=原簇位:扩窗锚回钉 layout effect 仍先于
+   *  下方 pendingReveal 落点 effect(扩窗提交同拍两者都动 scrollTop——先回钉再落点,
+   *  顺序有语义);hiddenCount 消费面(maybeReplayEarlier 滚顶闸)留宿主=cut 走 hiddenKeys
+   *  回退当拍值宿主侧可得 */
+  const { visibleCount, setVisibleCount, windowTargetRef, lastScrollAtRef, captureAnchor, showEarlier } = useTranscriptWindow(props, propsRef, chatScrollRef, entries);
   const cb = useMessageCallbacks(props, propsRef);
   const { onEntryToggleClickStable } = cb;
   /** 切点回退:cut 落在 run 折叠隐区(Worked 头后的隐藏行)会劈开折叠组——回退到首个非隐藏边界,
@@ -1208,14 +1151,6 @@ export function MessageList(props: MessageListProps): JSX.Element {
     }
     landOnUnit(a.key, a.off);
   }, [virtual, entries, units, visibleCount, props.restoreAnchor]);
-  const showEarlier = (step: number = RENDER_WINDOW_STEP): void => {
-    captureAnchor();
-    // 手动「显示更早」/滚顶回放不再受 RENDER_WINDOW_MAX 封顶——上万条会话必须能翻到
-    // 开头(此前 600 封顶=历史永远不可达);自动(pump)天花板仍是 600,仅控制后台预暖量
-    const next = Math.min(entries.length, visibleCount + step);
-    windowTargetRef.current = Math.max(windowTargetRef.current, next);
-    setVisibleCount(next);
-  };
   /** 批2 滚动到顶自动回放:硬顶(scrollTop≤0)即触发步进回放——锚定回钉使展开后 scrollTop=Δ>0,
    *  不再贴顶即天然防循环;继续上滚到顶加载下一批。chat-earlier 按钮保留作显式入口 */
   const maybeReplayEarlier = (): void => {
@@ -1224,40 +1159,6 @@ export function MessageList(props: MessageListProps): JSX.Element {
     // 滚顶自动回放用小步:单帧挂载量小=滚动不顿;手动点「显示更早」仍取大步 300
     if (el !== null && el.scrollTop <= 0) showEarlier(RENDER_WINDOW_IDLE_STEP);
   };
-  /** 空闲分批回放(「切会话先进视口,之前的内容再平滑补齐,不要卡」):
-   *  入口窗口外的更早条目在空闲时分批挂载(批间让出主线程,单帧不超一批),expandAnchor 回钉
-   *  保证每批挂载后用户视口纹丝不动;与手动「显示更早」/滚顶回放共用同一 visibleCount 计数器,
-   *  天花板 RENDER_WINDOW_MAX(超出仍走手动/滚顶)。文档不可见(后台页签)暂停;追平即自然停 */
-  useEffect(() => {
-    if (!windowed) return; // 全量模型:无可补(浏览器路径)
-    if (props.active === false) return; // 隐藏驻留座:零后台工作(切回时 active 变更重跑本 effect 续补)
-    if (entries.length <= visibleCount) return;
-    // 上限=min(600, 条数, 窗口目标):目标=挂载缓存窗或用户手动/滚顶回放抬升后的值——
-    // 缓存窗改成「后台补齐目标」后,重挂不再同步渲染整段历史
-    const ceiling = Math.min(RENDER_WINDOW_MAX, entries.length, Math.max(windowTargetRef.current, visibleCount));
-    if (visibleCount >= ceiling) return;
-    let alive = true;
-    const pump = (): void => {
-      if (!alive) return;
-      // 用户正在滚动的 400ms 窗口内不挂载(「滚动卡」):回放批虽小,穿插在滚动帧里
-      // 仍会抢主线程;滚动停顿后再续,视口内内容始终优先
-      const scrolledAt = lastScrollAtRef.current;
-      if (document.visibilityState !== 'visible' || (scrolledAt > 0 && performance.now() - scrolledAt < 400)) { schedule(); return; }
-      captureAnchor();
-      setVisibleCount((v) => Math.min(v + RENDER_WINDOW_IDLE_STEP, ceiling));
-    };
-    const schedule = (): void => {
-      if (typeof requestIdleCallback === 'function') requestIdleCallback(() => { if (alive) pump(); }, { timeout: 150 });
-      else window.setTimeout(() => { if (alive) pump(); }, 32);
-    };
-    schedule();
-    return () => { alive = false; };
-  }, [entries.length, visibleCount, chatScrollRef, props.active, windowed]);
-  /** 窗口变更上抛(窗口缓存链尾):回放/手动步进每拍上报,Chat 收 ref 镜像卸载随
-   *  chatMem 写回——经 propsRef 取最新回调;挂载首拍也报(同值写回幂等) */
-  useEffect(() => {
-    propsRef.current.onRenderWindowChange?.(visibleCount);
-  }, [visibleCount]);
   /** 入场动画闸:.chat .entry 的 sx-entry-in(淡入+4px 上滑)原随
    *  .entry 节点全量生效——虚拟窗口切片换界会卸载再重挂块,重挂节点是新 DOM=动画重放,滑动
    *  时视口边上内容反复淡入+上滑=「一闪一闪」。改为只随「真正的新条目」:首渲染批次全部记已见
