@@ -3449,3 +3449,107 @@ test('/goal 命令通道：自动验收修正环（loop 引擎）判据裁决回
     },
   );
 });
+
+// ---------- journal 开座域锚（D73 批出叶先锚）：/sessions/attach-by-id 四路黑盒钉——
+//   形判 400/三容器+SUNSHINEX_DATA_DIR 走空 404/工作区冷档建壳开座 200/在座热命中 200（零建壳）。
+//   /sunx/attach 双路黑盒锚由 sunx-domain.test ②（重开链 200+未知 400）与 daemon.groups.test 在档，
+//   本块不重复钉。两席夹具=席一出生真档（createSession 落 journal header+workspace.json 注册，
+//   手工空档假形 400 实证弃用）→收座+席二重启冷容器四路（sunx-domain ② 重启重开同象）。
+//   env 隔离=sunx-domain 同款（HOME/USERPROFILE 钉 outer→userConfigDir 推导树全隔离）且
+//   SUNSHINEX_DATA_DIR 显式 unset——withDaemon 的 DATA_DIR 直指形态下 resolveDataDir 恒落
+//   <DATA_DIR> 直下（data-dir.ts ②′分支前置），projects 容器分支不可达且跨席互不可见，故自旋。
+
+test('journal 开座域：/sessions/attach-by-id 形判 400/走空 404/冷档建壳开座 200/在座热命中 200', async () => {
+  const outer = tmpdir('sunshinex-attach-');
+  const wsRoot = path.join(outer, 'ws-root');
+  fs.mkdirSync(wsRoot, { recursive: true });
+  const savedEnv = new Map<string, string | undefined>();
+  const envKeys = ['HOME', 'USERPROFILE', 'SUNSHINEX_DATA_DIR', 'SUNSHINEX_PROJECTS_DIR', 'SUNSHINEX_AUTO_MEMORY', 'SUNSHINEX_LEARNED_SKILLS'] as const;
+  for (const k of envKeys) savedEnv.set(k, process.env[k]);
+  const home = path.join(outer, 'home');
+  fs.mkdirSync(home, { recursive: true });
+  process.env.HOME = home;
+  process.env.USERPROFILE = home;
+  for (const k of ['SUNSHINEX_DATA_DIR', 'SUNSHINEX_PROJECTS_DIR', 'SUNSHINEX_AUTO_MEMORY', 'SUNSHINEX_LEARNED_SKILLS'] as const) delete process.env[k];
+  const projectsDir = path.join(home, '.sunshinex', 'projects');
+  const spin = async (fn: (base: string) => Promise<void>): Promise<void> => {
+    const daemon = new GuiDaemon({ model: new ScriptedAdapter(['{"done":true,"reply":"ok"}']) });
+    const s = await daemon.start({ port: 0, token: 'test-token' });
+    try {
+      await fn(`http://127.0.0.1:${s.port}`);
+    } finally {
+      await s.close();
+    }
+  };
+  try {
+    // 席一：出生真档→收座留盘（root=outer 内长存目录——席二冷开 createSession 须真存在；
+    // 出生零事件 session 的 journal jsonl 延迟创建〔探针实证：workspace.json 即落而 jsonl 无〕
+    // ——发一条真实提交触发首写，档形=真产链事件档）
+    await spin(async (base) => {
+      const r = await fetch(`${base}/session/new`, { method: 'POST', headers: AUTH, body: JSON.stringify({ root: wsRoot }) });
+      assert.equal(r.status, 200, 'session/new 应 200');
+      const { sessionId } = (await r.json()) as { sessionId: string };
+      const sub = await fetch(`${base}/session/${sessionId}/submit`, { method: 'POST', headers: AUTH, body: JSON.stringify({ goal: 'attach-by-id 锚夹具首写' }) });
+      assert.equal(sub.status, 202, 'submit 应 202');
+      await waitFor(() => scanProjectsJournals(projectsDir) !== undefined, 8000);
+    });
+    const bornJid = scanProjectsJournals(projectsDir)!;
+    assert.ok(bornJid, '席一出生 journal 落 projects 容器');
+
+    // 席二（daemon 重启冷容器）
+    await spin(async (base) => {
+      // ① 形判：非串/非法字符 → 400 恒定文案（validSessionId 门）
+      const bad1 = await fetch(`${base}/sessions/attach-by-id`, { method: 'POST', headers: AUTH, body: JSON.stringify({ journalId: 123 }) });
+      assert.equal(bad1.status, 400);
+      assert.equal((await bad1.json()).error, 'journalId must be a valid session id');
+      const bad2 = await fetch(`${base}/sessions/attach-by-id`, { method: 'POST', headers: AUTH, body: JSON.stringify({ journalId: 'bad id!' }) });
+      assert.equal(bad2.status, 400);
+
+      // ② 走空：三容器（sunx/projects/channels）+ SUNSHINEX_DATA_DIR 兜底全缺席 → 404
+      const miss = await fetch(`${base}/sessions/attach-by-id`, { method: 'POST', headers: AUTH, body: JSON.stringify({ journalId: '20990101T000000Z-none' }) });
+      assert.equal(miss.status, 404);
+      assert.equal((await miss.json()).error, 'unknown session');
+
+      // ③ 冷档建壳开座：席一出生档重启后寻址命中 projects 容器 → 建壳+attach 200，
+      //    root=workspace.json 反解（resolveDataDir 常规路径=projectsRoot/<slug>/data，env-fallback 分支不触）
+      const cold = await fetch(`${base}/sessions/attach-by-id`, { method: 'POST', headers: AUTH, body: JSON.stringify({ journalId: bornJid }) });
+      assert.equal(cold.status, 200);
+      const coldBody = (await cold.json()) as { ok: boolean; sessionId: string; root: string };
+      assert.equal(coldBody.ok, true);
+      assert.equal(coldBody.root, wsRoot, '冷档开座 root=workspace.json 反解');
+      assert.notEqual(coldBody.sessionId, bornJid, '运行时 id ≠ journalId');
+
+      // ④ 在座热命中：同一 journalId 再打 → 直返席二在座 id（零建壳；attachedJournalId
+      //   出生态为 undefined、attach 序才挂载——热命中须先经冷开座造出挂载态，夹具一支双路）
+      const hot = await fetch(`${base}/sessions/attach-by-id`, { method: 'POST', headers: AUTH, body: JSON.stringify({ journalId: bornJid }) });
+      assert.equal(hot.status, 200);
+      const hotBody = (await hot.json()) as { ok: boolean; sessionId: string; root: string };
+      assert.equal(hotBody.ok, true);
+      assert.equal(hotBody.sessionId, coldBody.sessionId, '热命中直返在座 id（不建壳）');
+      assert.equal(hotBody.root, wsRoot, '热命中回执带 root');
+    });
+  } finally {
+    for (const [k, v] of savedEnv) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+    rmTmp(outer);
+  }
+});
+
+/** projects 容器首个出生 journal 扫描（席一→席二交接 bornJid；单会话夹具=单文件确定性） */
+function scanProjectsJournals(projectsDir: string): string | undefined {
+  let entries: string[];
+  try {
+    entries = fs.readdirSync(projectsDir);
+  } catch {
+    return undefined;
+  }
+  for (const slug of entries) {
+    const sd = path.join(projectsDir, slug, 'data', 'sessions');
+    if (!fs.existsSync(sd)) continue;
+    const jsonls = fs.readdirSync(sd).filter((f) => f.endsWith('.jsonl'));
+    if (jsonls.length > 0) return jsonls[0]!.replace(/\.jsonl$/, '');
+  }
+  return undefined;
+}

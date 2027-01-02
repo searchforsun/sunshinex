@@ -14,7 +14,7 @@ import { handleTranscribeRequest } from './transcribe';
 import type { Result } from '../result';
 import type { SessionRuntime } from './session';
 import type { ApprovalDecision, AskUserAnswer } from '../types';
-import { bufferedSessionCount, listSessions, readSessionMeta, sessionsDir, writeSessionMeta } from "../session/journal";
+import { bufferedSessionCount, readSessionMeta, writeSessionMeta } from "../session/journal";
 import { listCommands } from './commands';
 import { msg } from '../i18n';
 import { ARGLESS_COMMANDS, COMMAND_SUPPORT, FREE_TEXT_COMMANDS } from './session-commands';
@@ -33,7 +33,7 @@ import { SurfaceAgentFunctionRegistry } from './surface-agent-functions';
 import { startMcpSandboxProxy, type McpSandboxProxy } from './mcp-sandbox';
 import { handleMcpUiResource, handleMcpUiToolCall } from './mcp-ui-handlers';
 import { loadProviders } from '../config/providers';
-import { daemonStateRoot, projectsRoot, resolveDataDir, sunxContainerDir } from '../config/data-dir';
+import { daemonStateRoot, resolveDataDir } from '../config/data-dir';
 import {
   applySettings,
   getSelfFilledSlots,
@@ -59,7 +59,7 @@ import type { ExternalSessionsHandlerIo } from './session-handlers.external-sess
 import { voiceStreamConnectionFactory } from './voice-stream';
 import { loadVoiceModels } from '../config/voice-models';
 import type { ConfigHandlerIo } from './config-handlers';
-import { findJournalOwner, findSunxJournalOwner, findChannelsJournalOwner, validSessionId } from './session-handlers';
+import { findChannelsJournalOwner } from './session-handlers';
 import * as sessionHandlers from './session-handlers';
 import * as editorsHandlers from './editors-handlers';
 import type { SessionHandlerIo } from './session-handlers';
@@ -68,6 +68,8 @@ import * as workspaceHandlers from './workspace-handlers';
 import type { WorkspaceHandlerIo } from './workspace-handlers';
 import * as ptyHandlers from './pty-handlers';
 import type { PtyHandlerIo } from './pty-handlers';
+import * as journalAttachHandlers from './journal-attach-handlers';
+import type { JournalAttachHandlerIo } from './journal-attach-handlers';
 import type { FileHandlerIo } from './file-handlers';
 import * as lifecycle from './session-lifecycle';
 import type { CreateSessionOpts, SessionLifecycleIo } from './session-lifecycle';
@@ -1136,7 +1138,7 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
       // sunx 舰队启动即活跃（「应用重启时，所有的sunx都是处于活跃状态」）：
       // 容器全域后台开座（activate:false 不抢 GUI 当前页）——中断恢复轮/会话内自声明定时唤醒/
       // 群 @ 与对等投递自此免点击自动执行
-      await this.activateSunxFleet();
+      await journalAttachHandlers.activateSunxFleet(this.journalAttachIo);
       if (this.closePromise !== undefined) return;
       // 归档保留期清扫器布防（spec §4）：schedule 引擎之后——错过窗口（≥24h 未扫）即刻
       // 补扫，否则 5 分钟首扫，此后每 24h；在座会话跳过（runtime 表按 attachedJournalId 反查）
@@ -1472,10 +1474,10 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // 目录,壳出生即 sunx 形态+attachSessionIn 全链复用（reCast/播种/重布防/恢复轮）。INVALID_ARG→400
     // （未知域/坏 id/根缺场）/INVALID_STATE→409（在座运行中竞争）；200 {ok,sessionId,root}（并置激活）。
     // GUI 侧 Task 3 切数据源——本端点为 connection.attachSunx 封装的就绪面
-    { method: 'POST', path: '/sunx/attach', auth: true, run: (req, res) => this.handleSunxAttach(req, res) },
+    { method: 'POST', path: '/sunx/attach', auth: true, run: (req, res) => journalAttachHandlers.handleSunxAttach(this.journalAttachIo, req, res) },
     // 会话 chip 直达重开链：POST /sessions/attach-by-id {journalId}——在座热命中直接激活，
     // 否则三容器（sunx/projects/channels）+ SUNSHINEX_DATA_DIR 自动寻址建壳并 attach，跨项目/远程/SUNX/通道统一入口
-    { method: 'POST', path: '/sessions/attach-by-id', auth: true, run: (req, res) => this.handleAttachById(req, res) },
+    { method: 'POST', path: '/sessions/attach-by-id', auth: true, run: (req, res) => journalAttachHandlers.handleAttachById(this.journalAttachIo, req, res) },
     // GET /sunx/sessions（sunx P3 Task 3 数据源改向）：sunx 域容器全域枚举——GUI SUNX
     // 组/总览页数据源单点（宿主 /sessions 聚合不再过路 sunx）
     { method: 'GET', path: '/sunx/sessions', auth: true, run: async (_req, res) => this.handleSunxSessions(res) },
@@ -2465,154 +2467,22 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     return lifecycle.attachSunxIn(this.lifecycleIo, journalId, opts);
   }
 
-  /**
-   * sunx 舰队启动活跃扫（「应用重启时，所有的sunx都是处于活跃状态」）：
-   * boot 序（通道引擎起座后）扫 sunx 域容器逐域 listSessions，非归档档逐个后台开座
-   * （attachSunxIn {activate:false}——与群 fan-out/对等投递同链）。attach 全链自带中断恢复轮
-   * （板自愈/台账孤儿/未决挂起素材→R9 重估起跑）、定时调度重布防（过期项补发一次）、群 @ 与
-   * 对等投递接缝——重启后免点击自动执行。归档档跳过：归档=用户收起，且 retention 清扫按
-   * archived 判据清档，活跃扫不得隔挡其保留期清除。尽力而为纪律：单实例失败（根已删/版本
-   * 拒载/档损坏）计数继续不击穿启动；全空容器静默（零 sunx 常态）。
-   */
-  private async activateSunxFleet(): Promise<void> {
-    let entries: fs.Dirent[];
-    try {
-      entries = fs.readdirSync(sunxContainerDir(), { withFileTypes: true });
-    } catch {
-      return; // 容器缺席=零 sunx，合法空态
-    }
-    let attached = 0;
-    let archived = 0;
-    let failed = 0;
-    for (const ent of entries) {
-      if (!ent.isDirectory()) continue;
-      let rows;
-      try {
-        rows = listSessions(path.join(sunxContainerDir(), ent.name, 'data'));
-      } catch {
-        failed += 1;
-        continue;
-      }
-      for (const r of rows) {
-        if (r.archived === true) {
-          archived += 1;
-          continue;
-        }
-        if (this.runtimeByJournal(r.id) !== undefined) continue; // 已在座（attachSunxIn 收编早退同判）
-        try {
-          const res = this.attachSunxRuntime(r.id, { activate: false });
-          if (res.ok) attached += 1;
-          else failed += 1;
-        } catch {
-          failed += 1;
-        }
-        // 大容器舰队全量 attach 期间逐条让出事件循环：桌面主进程即 daemon 宿主，整段同步会
-        // 阻塞窗口创建/静态资源响应（实测慢机启动可达数十秒）
-        await new Promise<void>((resolve) => setImmediate(resolve));
-      }
-    }
-    if (attached > 0 || archived > 0 || failed > 0) {
-      console.log(`[daemon] sunx fleet active: attached ${attached}, archived skipped ${archived}, failed ${failed}`);
-    }
-  }
-
-  /** POST /sunx/attach {journalId}（sunx P3 Task 2）：sunx 重开链——薄委托
-   *  lifecycle.attachSunxIn（域定位/壳铸造/attach 全链都在单点）；body 形判 400 面与 handleAttach 同口径 */
-  private async handleSunxAttach(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-    const parsed = await this.readJson(req);
-    if (!parsed.ok) {
-      this.send(res, parsed.status, { error: parsed.error });
-      return;
-    }
-    const journalId = (parsed.body as { journalId?: unknown } | null)?.journalId;
-    if (typeof journalId !== 'string' || journalId.length === 0) {
-      this.send(res, 400, { error: 'journalId must be a non-empty string' });
-      return;
-    }
-    const r = this.attachSunxRuntime(journalId);
-    if (!r.ok) {
-      this.send(res, r.error.code === 'INVALID_STATE' ? 409 : 400, { error: r.error.message });
-      return;
-    }
-    // sunx 域重开恒 sunx(GUI 首帧即知形态)
-    this.send(res, 200, { ok: true, sessionId: r.value.sessionId, root: r.value.root, kind: 'sunx' });
-  }
-
-  /** POST /sessions/attach-by-id {journalId}（会话 chip 点击直达单点）：
-   *  仅凭 journalId 统一打开任意域会话——在座热命中直接激活返回，否则按三容器
-   *  （sunx → projects → channels，及 SUNSHINEX_DATA_DIR 显式重定向兜底）寻址建壳并 attach。 */
-  private async handleAttachById(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-    const parsed = await this.readJson(req);
-    if (!parsed.ok) {
-      this.send(res, parsed.status, { error: parsed.error });
-      return;
-    }
-    const journalId = (parsed.body as { journalId?: unknown } | null)?.journalId;
-    if (typeof journalId !== 'string' || !validSessionId(journalId)) {
-      this.send(res, 400, { error: 'journalId must be a valid session id' });
-      return;
-    }
-    const live = this.runtimeByJournal(journalId);
-    if (live !== undefined) {
-      this.active = live.id;
-      this.send(res, 200, {
-        ok: true,
-        sessionId: live.id,
-        root: live.root,
-        ...(live.sessionKind !== undefined ? { kind: live.sessionKind } : {}),
-      });
-      return;
-    }
-    if (findSunxJournalOwner(journalId) !== undefined) {
-      const r = this.attachSunxRuntime(journalId);
-      if (!r.ok) {
-        this.send(res, r.error.code === 'INVALID_STATE' ? 409 : 400, { error: r.error.message });
-        return;
-      }
-      this.send(res, 200, { ok: true, sessionId: r.value.sessionId, root: r.value.root, kind: 'sunx' });
-      return;
-    }
-    let targetRoot: string | undefined;
-    const owner = findJournalOwner(projectsRoot(), journalId);
-    if (owner !== undefined) {
-      // 历史工作区无注册档=root 缺席,由下方默认锚点兜底
-      targetRoot = workspaceHandlers.readWorkspaceRoot(owner.dataDir);
-      if (targetRoot === undefined && lifecycle.isDefaultWorkspaceSlug(owner.slug)) {
-        targetRoot = lifecycle.defaultScratchRootPath();
-      }
-    }
-    if (targetRoot === undefined) {
-      const chanDataDir = findChannelsJournalOwner(journalId);
-      if (chanDataDir !== undefined) targetRoot = path.dirname(chanDataDir);
-    }
-    if (targetRoot === undefined && process.env.SUNSHINEX_DATA_DIR !== undefined && process.env.SUNSHINEX_DATA_DIR.length > 0) {
-      const envDataDir = path.resolve(process.env.SUNSHINEX_DATA_DIR);
-      if (fs.existsSync(path.join(sessionsDir(envDataDir), `${journalId}.jsonl`))) {
-        targetRoot = workspaceHandlers.readWorkspaceRoot(envDataDir) ?? lifecycle.defaultScratchRootPath();
-      }
-    }
-    if (targetRoot === undefined) {
-      this.send(res, 404, { error: 'unknown session' });
-      return;
-    }
-    const created = this.createSession(targetRoot);
-    if (!created.ok) {
-      this.send(res, 400, { error: created.error.message });
-      return;
-    }
-    const attached = this.attach(created.value.sessionId, journalId);
-    if (!attached.ok) {
-      this.releaseSession(created.value.sessionId);
-      this.send(res, attached.error.code === 'INVALID_STATE' ? 409 : 400, { error: attached.error.message });
-      return;
-    }
-    const finalSess = this.sessions.get(attached.value.sessionId);
-    this.send(res, 200, {
-      ok: true,
-      sessionId: attached.value.sessionId,
-      root: attached.value.root,
-      ...(finalSess?.sessionKind !== undefined ? { kind: finalSess.sessionKind } : {}),
-    });
+  /** journal 开座域件 io 面（D73 批；getter 即时组装——sessions/active 皆实例态；
+   *  groupsIo/sessionIo 同形，attachSunxRuntime/createSession/attach 实例方法窄参注入） */
+  private get journalAttachIo(): JournalAttachHandlerIo {
+    return {
+      send: (res, status, body) => this.send(res, status, body),
+      readJson: (req, cap) => this.readJson(req, cap),
+      sessions: this.sessions,
+      runtimeByJournal: (journalId) => this.runtimeByJournal(journalId),
+      attachSunxRuntime: (journalId, opts) => this.attachSunxRuntime(journalId, opts),
+      createSession: (root) => this.createSession(root),
+      attach: (sessionId, journalId) => this.attach(sessionId, journalId),
+      releaseSession: (sessionId) => this.releaseSession(sessionId),
+      setActive: (sessionId) => {
+        this.active = sessionId;
+      },
+    };
   }
 
   private async handleFile(req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
