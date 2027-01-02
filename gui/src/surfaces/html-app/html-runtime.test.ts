@@ -2,14 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   HTML_APP_CSP,
   HTML_APP_SCROLLBAR_CSS,
-  HTML_APP_HEIGHT_DEFAULT,
-  HTML_APP_HEIGHT_MAX,
-  HTML_APP_HEIGHT_MIN,
   HTML_APP_MAX_BYTES,
   HTML_APP_MAX_MESSAGE,
   autoCloseHtml,
   buildHtmlAppDocument,
-  clampHtmlAppHeight,
   isHtmlAppTooLarge,
   parseHtmlAppMessage,
 } from './html-runtime';
@@ -86,10 +82,6 @@ describe('html-app runtime: limits and bridge messages', () => {
   it('enforces byte/message/height limits', () => {
     expect(isHtmlAppTooLarge('a'.repeat(HTML_APP_MAX_BYTES))).toBe(false);
     expect(isHtmlAppTooLarge('a'.repeat(HTML_APP_MAX_BYTES + 1))).toBe(true);
-    expect(clampHtmlAppHeight(undefined)).toBe(HTML_APP_HEIGHT_DEFAULT);
-    expect(clampHtmlAppHeight(10)).toBe(HTML_APP_HEIGHT_MIN);
-    expect(clampHtmlAppHeight(9999)).toBe(HTML_APP_HEIGHT_MAX);
-    expect(clampHtmlAppHeight('bad')).toBe(HTML_APP_HEIGHT_DEFAULT);
   });
 
   it('parses only allowed bridge envelopes', () => {
@@ -100,7 +92,7 @@ describe('html-app runtime: limits and bridge messages', () => {
     expect(parseHtmlAppMessage({ type: 'sx-html-app', method: 'send-message', params: { text: 'x'.repeat(HTML_APP_MAX_MESSAGE + 1) } }))
       .toEqual({ kind: 'send-rejected', reason: 'too-long' });
     expect(parseHtmlAppMessage({ type: 'sx-html-app', method: 'size-changed', params: { height: 9999 } }))
-      .toEqual({ kind: 'size-changed', height: HTML_APP_HEIGHT_MAX });
+      .toEqual({ kind: 'size-changed', height: 9999 }); // 高度原样上报（显示面自理缩放/钳制）
     expect(parseHtmlAppMessage({ type: 'sx-html-app', method: 'report-error', params: { message: ' boom ' } }))
       .toEqual({ kind: 'report-error', message: 'boom' });
     expect(parseHtmlAppMessage({ type: 'sx-html-app', method: 'tools/call', params: {} })).toBeUndefined();

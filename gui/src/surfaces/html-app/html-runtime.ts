@@ -1,9 +1,10 @@
 export const HTML_APP_LANG = 'html-app';
 export const HTML_APP_MAX_BYTES = 256 * 1024;
 export const HTML_APP_MAX_MESSAGE = 4000;
-export const HTML_APP_HEIGHT_MIN = 160;
-export const HTML_APP_HEIGHT_MAX = 900;
+export const HTML_APP_VIRTUAL_WIDTH = 1080;
 export const HTML_APP_HEIGHT_DEFAULT = 360;
+/** 页面高度 sanity 上限（防病态页面撑爆转录；正常页面全高显示，无内部滚动条） */
+export const HTML_APP_HEIGHT_SANITY_MAX = 20000;
 export const HTML_APP_DRAFT_THROTTLE_MS = 200;
 
 export const HTML_APP_CSP = [
@@ -231,11 +232,6 @@ export function isHtmlAppTooLarge(html: string): boolean {
   return new TextEncoder().encode(html).byteLength > HTML_APP_MAX_BYTES;
 }
 
-export function clampHtmlAppHeight(value: unknown): number {
-  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return HTML_APP_HEIGHT_DEFAULT;
-  return Math.max(HTML_APP_HEIGHT_MIN, Math.min(HTML_APP_HEIGHT_MAX, Math.round(value)));
-}
-
 type HtmlAppViewMessage =
   | { kind: 'send-message'; text: string }
   | { kind: 'size-changed'; height: number }
@@ -258,8 +254,8 @@ export function parseHtmlAppMessage(raw: unknown): HtmlAppViewMessage | undefine
     return { kind: 'send-message', text };
   }
   if (env.method === 'size-changed') {
-    if (typeof params.height !== 'number' || !Number.isFinite(params.height) || params.height <= 0) return undefined;
-    return { kind: 'size-changed', height: clampHtmlAppHeight(params.height) };
+    if (typeof params.height !== 'number' || !Number.isFinite(params.height) || params.height <= 0 || params.height > HTML_APP_HEIGHT_SANITY_MAX) return undefined;
+    return { kind: 'size-changed', height: params.height };
   }
   if (env.method === 'zoom-wheel') {
     if (typeof params.deltaY !== 'number' || !Number.isFinite(params.deltaY) || typeof params.x !== 'number' || typeof params.y !== 'number' || !Number.isFinite(params.x) || !Number.isFinite(params.y)) return undefined;

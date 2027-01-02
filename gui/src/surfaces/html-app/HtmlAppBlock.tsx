@@ -7,7 +7,7 @@ import { TipButton } from '../../pages/chat/RunFooter';
 import { CodeBlock } from '../../pages/chat/md-render';
 import { MdBlockScopeContext, type MdBlockRenderProps } from '../../pages/chat/md-blocks';
 import { HtmlAppHost } from './HtmlAppHost';
-import { HTML_APP_DRAFT_THROTTLE_MS, HTML_APP_LANG } from './html-runtime';
+import { HTML_APP_DRAFT_THROTTLE_MS, HTML_APP_LANG, HTML_APP_VIRTUAL_WIDTH } from './html-runtime';
 
 const ZOOM_MIN = 0.25;
 const ZOOM_MAX = 3;
@@ -26,6 +26,7 @@ function HtmlAppLightbox({ html, draft, conn, onSubmitMessage, onClose }: {
 }): JSX.Element {
   const [zoom, setZoom] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
+  const [pageHeight, setPageHeight] = useState(0);
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
   // 关闭回调经 ref 进全局监听（父组件传内联箭头，流式期逐帧新身份——监听器挂 ref 上免每帧拆装）
@@ -137,11 +138,11 @@ function HtmlAppLightbox({ html, draft, conn, onSubmitMessage, onClose }: {
         <div className="sx-html-app-lightbox-content" ref={contentRef}>
           <div
             className="sx-html-app-lightbox-pan"
-            style={{ width: `${zoom * 100}%`, height: `${zoom * 100}%` }}
+            style={{ width: `${HTML_APP_VIRTUAL_WIDTH * zoom}px`, height: `${Math.max(pageHeight, 120) * zoom}px` }}
           >
             <div
               className="sx-html-app-lightbox-inner"
-              style={{ width: `${100 / zoom}%`, height: `${100 / zoom}%`, transform: `scale(${zoom})` }}
+              style={{ width: `${HTML_APP_VIRTUAL_WIDTH}px`, height: `${Math.max(pageHeight, 120)}px`, transform: `scale(${zoom})` }}
             >
               <HtmlAppHost
                 key={reloadKey}
@@ -150,6 +151,7 @@ function HtmlAppLightbox({ html, draft, conn, onSubmitMessage, onClose }: {
                 conn={conn}
                 onSubmitMessage={onSubmitMessage}
                 fill
+                onHeightReport={setPageHeight}
               onZoomWheel={(deltaY, x, y) => {
                 const content = contentRef.current;
                 if (content === null) return;

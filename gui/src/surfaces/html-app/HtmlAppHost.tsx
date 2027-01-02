@@ -5,7 +5,7 @@ import { ModalShell } from '../../components/modal-shell';
 import { CodeBlock } from '../../pages/chat/md-render';
 import type { Connection } from '../../connection-api';
 import {
-  HTML_APP_HEIGHT_DEFAULT,
+  HTML_APP_VIRTUAL_WIDTH,
   HTML_APP_MAX_BYTES,
   HTML_APP_MAX_MESSAGE,
   buildHtmlAppDocument,
@@ -27,6 +27,8 @@ interface HtmlAppHostProps {
   /** 灯箱缩放上报：Ctrl/⌘+滚轮事件落在 iframe 文档内（父层监听收不到），prelude 转发到此；
    *  (deltaY, x, y)=iframe 客户端坐标——灯箱换算视口锚点 */
   readonly onZoomWheel?: (deltaY: number, x: number, y: number) => void;
+  /** 页面全高上报（size-changed 原始值，虚拟宽度 1080 下的文档高）：灯箱 pan 尺寸据此 */
+  readonly onHeightReport?: (height: number) => void;
 }
 
 function clampMessageError(reason: 'empty' | 'too-long'): string {
@@ -49,18 +51,21 @@ function FallbackCode({ detail, html, tooLarge = false }: { detail?: string; htm
 }
 
 /** 动态 HTML 沙箱宿主：外层跨源代理页 → 内层 opaque-origin iframe；仅开放 send-message/size-changed/report-error。 */
-export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginOverride, onFallbackChange, onZoomWheel, fill = false }: HtmlAppHostProps): JSX.Element {
+export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginOverride, onFallbackChange, onZoomWheel, onHeightReport, fill = false }: HtmlAppHostProps): JSX.Element {
   const [origin, setOrigin] = useState<string | undefined>(undefined);
   const [phase, setPhase] = useState<'loading' | 'ready' | 'error'>('loading');
   const [errorText, setErrorText] = useState('');
   const [outerReady, setOuterReady] = useState(false);
-  const [height, setHeight] = useState(HTML_APP_HEIGHT_DEFAULT);
+  const [rawHeight, setRawHeight] = useState(0);
+  /** 行内适配缩放：宿主宽 / 虚拟宽——iframe 固定 1080px 排版，zoom 缩放至列宽（与灯箱同一排版） */
+  const [fitZoom, setFitZoom] = useState(1);
   const [confirmText, setConfirmText] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [confirmError, setConfirmError] = useState('');
   const [hostError, setHostError] = useState('');
   const [runtimeError, setRuntimeError] = useState('');
   const outerRef = useRef<HTMLIFrameElement | null>(null);
+  const hostRef = useRef<HTMLDivElement | null>(null);
   const nonce = useMemo(() => randomUuid(), [origin]);
   const nonceRef = useRef(nonce);
   nonceRef.current = nonce;
@@ -76,6 +81,8 @@ export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginO
   onSubmitRef.current = onSubmitMessage;
   const onZoomWheelRef = useRef(onZoomWheel);
   onZoomWheelRef.current = onZoomWheel;
+  const onHeightReportRef = useRef(onHeightReport);
+  onHeightReportRef.current = onHeightReport;
   // 回退态单点（超限/沙箱不可用/加载失败）：上报宿主块隐藏外置操作行
   const fallback = isHtmlAppTooLarge(html) || phase === 'error';
   const onFallbackRef = useRef(onFallbackChange);
@@ -84,13 +91,26 @@ export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginO
     onFallbackRef.current?.(fallback);
   }, [fallback]);
 
+  // 行内适配缩放：宿主宽（列宽）/虚拟宽 1080——列宽变化（窗口伸缩）即重算
+  useEffect(() => {
+    if (fill) return;
+    const host = hostRef.current;
+    if (host === null || typeof ResizeObserver !== 'function') return;
+    const ro = new ResizeObserver(() => {
+      const w = host.getBoundingClientRect().width;
+      if (w > 0) setFitZoom(w / HTML_APP_VIRTUAL_WIDTH);
+    });
+    ro.observe(host);
+    return () => ro.disconnect();
+  }, [fill, origin]);
+
   useEffect(() => {
     let cancelled = false;
     setOrigin(undefined);
     setOuterReady(false);
     setPhase('loading');
     setErrorText('');
-    setHeight(HTML_APP_HEIGHT_DEFAULT);
+    setRawHeight(0);
     const load = async (): Promise<void> => {
       try {
         const value = sandboxOriginOverride
@@ -152,7 +172,8 @@ export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginO
       const parsed = parseHtmlAppMessage(wrapper.message);
       if (parsed === undefined) return;
       if (parsed.kind === 'size-changed') {
-        setHeight(parsed.height);
+        setRawHeight(parsed.height);
+        onHeightReportRef.current?.(parsed.height);
         return;
       }
       if (parsed.kind === 'zoom-wheel') {
@@ -216,7 +237,14 @@ export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginO
     return <div className="sx-html-app-loading" role="status">{msg('chat.htmlApp.generating')}</div>;
   }
   return (
-    <div className="sx-html-app-host" data-html-app-draft={draft ? '1' : '0'}>
+    <div
+      className="sx-html-app-host"
+      data-html-app-draft={draft ? '1' : '0'}
+      ref={hostRef}
+      style={fill
+        ? { width: `${HTML_APP_VIRTUAL_WIDTH}px`, height: `${Math.max(rawHeight, 120)}px` }
+        : { height: `${Math.max(rawHeight, 120) * fitZoom}px` }}
+    >
       {hostError !== '' && <div className="sx-html-app-error sx-html-app-inline-error" role="alert">{hostError}</div>}
       {runtimeError !== '' && !draft && (
         <div className="sx-html-app-error sx-html-app-inline-error" role="alert">
@@ -230,7 +258,9 @@ export function HtmlAppHost({ html, draft, conn, onSubmitMessage, sandboxOriginO
         sandbox="allow-scripts allow-same-origin"
         referrerPolicy="no-referrer"
         src={`${origin}/sandbox-proxy.html`}
-        style={fill ? { height: '100%' } : { height }}
+        style={fill
+          ? { width: `${HTML_APP_VIRTUAL_WIDTH}px`, height: `${rawHeight}px` }
+          : { width: `${HTML_APP_VIRTUAL_WIDTH}px`, height: `${Math.max(rawHeight, 120)}px`, zoom: fitZoom }}
         onLoad={onOuterLoad}
       />
       {confirmText !== null && (

@@ -153,12 +153,12 @@ describe('HtmlAppHost bridge and confirmation', () => {
     expect(onZoomWheel).toHaveBeenCalledWith(-120, 30, 40);
   });
 
-  it('clamps reported height to 160–900 and shows final runtime errors only', async () => {
+  it('reports raw page height to iframe height (display surface decides scaling) and shows final runtime errors only', async () => {
     const { view, fake, init } = await mountHost();
     dispatchView(fake, init.nonce, { type: 'sx-html-app', method: 'size-changed', params: { height: 10 } });
-    await waitFor(() => expect((view.container.querySelector('iframe') as HTMLIFrameElement).style.height).toBe('160px'));
+    await waitFor(() => expect((view.container.querySelector('iframe') as HTMLIFrameElement).style.height).toBe('120px')); // 120px 下限防病态矮页
     dispatchView(fake, init.nonce, { type: 'sx-html-app', method: 'size-changed', params: { height: 9999 } });
-    await waitFor(() => expect((view.container.querySelector('iframe') as HTMLIFrameElement).style.height).toBe('900px'));
+    await waitFor(() => expect((view.container.querySelector('iframe') as HTMLIFrameElement).style.height).toBe('9999px'));
     dispatchView(fake, init.nonce, { type: 'sx-html-app', method: 'report-error', params: { message: 'boom' } });
     expect(await screen.findByText('Page reported an error: boom')).toBeDefined();
   });
