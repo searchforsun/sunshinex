@@ -57,7 +57,7 @@ src/
     context/          # loader/messages（buildMessages 单点）/breakdown/window/summarizer/drift-detector/compaction/index.ts 门面
   loop/               # engine.ts 闭环引擎、nodes.ts 四类节点+/goal 判据、templates.ts
   graph/              # engine.ts DAG 拓扑、nodes.ts、agents.ts、templates.ts
-  model/              # adapter.ts 适配器契约+薄壳+工厂（createModelAdapter）；transport.ts 传输底座（协议无关 HTTP 面）；wire-profile.ts wire profile 闭集接口+分帧器；wire.openai.ts openai profile；wire.anthropic.ts anthropic profile（Messages API 原生形态；parseDataURL 共用件 google 复用）；effort.ts 七档阶梯降级；router.ts 三档算力路由；catalog.ts ModelSwitcher（换内芯热生效）；request-params/chat-stub
+  model/              # adapter.ts 适配器契约+薄壳+工厂（createModelAdapter）；transport.ts 传输底座（协议无关 HTTP 面）；wire-profile.ts wire profile 闭集接口+分帧器；wire.openai.ts openai profile；wire.anthropic.ts anthropic profile（Messages API 原生形态；parseDataURL 共用件 google 复用）；wire.google.ts google profile（Generative Language API 原生形态）；effort.ts 七档阶梯降级；router.ts 三档算力路由；catalog.ts ModelSwitcher（换内芯热生效）；request-params/chat-stub
   eval/               # 长任务基准集数据面
   taskboard/          # 智能体团队域数据面（model/board/store/team-registry/inbox/file-inbox/leader 收件名哨兵零依赖叶/translate/crash 崩溃注入夹具；成员运行时面居 harness/teammate/）
   delegation/         # 委派投影（spawn/后台/graph 节点统一生命周期，TUI/GUI 同源）

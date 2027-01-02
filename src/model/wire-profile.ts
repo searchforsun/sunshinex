@@ -5,6 +5,7 @@
 import type { ChatMessage, ChatResult, ChatTool, Protocol, ReasoningEffort } from '../types';
 import type { RequestParams } from './request-params';
 import { anthropicProfile } from './wire.anthropic';
+import { googleProfile } from './wire.google';
 import { openaiProfile } from './wire.openai';
 
 /** usage 四钩子同源值包（协议各形 → 统一量纲） */
@@ -60,11 +61,11 @@ export interface WireProfile {
   isUnsupportedCacheKeyError?(status: number, detail: string): boolean;
 }
 
-/** 闭集注册表：协议 → profile 单点（resolveProfile 唯一消费；新协议=本表新增一行）。
- *  google 随后续任务落件注册——未注册协议在工厂层即抛错（闭集守卫） */
-const PROFILES: Partial<Record<Protocol, WireProfile>> = {
+/** 闭集注册表：协议 → profile 单点（resolveProfile 唯一消费；新协议=本表新增一行，齐员完整性由类型面强制） */
+const PROFILES: Record<Protocol, WireProfile> = {
   openai: openaiProfile,
   anthropic: anthropicProfile,
+  google: googleProfile,
 };
 
 /** 闭集工厂单点（装配面唯一入口消费） */

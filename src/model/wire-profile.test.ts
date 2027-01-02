@@ -2,10 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveProfile, makeFrameSplitter } from './wire-profile';
 
-test('resolveProfile: openai 命中注册表；未注册协议闭集守卫抛错', () => {
+test('resolveProfile: 三协议闭集齐员全命中', () => {
   assert.equal(resolveProfile('openai').id, 'openai');
   assert.equal(resolveProfile('anthropic').id, 'anthropic');
-  assert.throws(() => resolveProfile('google'), /no wire profile registered/);
+  assert.equal(resolveProfile('google').id, 'google');
 });
 
 test('makeFrameSplitter: 跨 chunk 余量缓冲 + flush 收尾帧', () => {
