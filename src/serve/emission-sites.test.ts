@@ -195,7 +195,8 @@ function assertOnlyShrinks(measured: Record<string, number>, allowlist: Record<s
  *   新增条目仅动态正文/结构化标记帧：goalIteration 标记 notice、ACP 协议动态正文） */
 const ALLOW_EVENT_SITES: Readonly<Record<string, number>> = {
   'src/serve/session-wake.ts': 1, // pumpWakeNoticeOn 唤醒落链 notice（P4 批面迁移）
-  'src/serve/session.ts': 2, // run 收束 error 事件（动态正文透传）+ goalIteration 标记帧（text 空，结构化载荷非文案）
+  'src/serve/session.ts': 1, // run 收束 error 事件（动态正文透传）
+  'src/serve/session-goal.ts': 1, // goalIteration 标记帧（text 空，结构化载荷非文案；goal 域运行块出叶随迁）
   'src/harness/external-agents/acp/session.ts': 1, // ACP worktree-kept 动态路径正文透传（kept 串来自 settle 回调）
   'src/harness/external-agents/acp/updates.ts': 3, // ACP plan 更新动态正文（planText/content 来自外部智能体）。注：acp.elicitation.completed 与 acp.session.exited 两模板已铸 sidecar（dev1 合并补迁）
 };

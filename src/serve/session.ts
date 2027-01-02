@@ -8,7 +8,7 @@ import type { KernelRuntime } from '../session/runtime';
 import type { ScheduleCreateSeam } from '../harness/tools/schedule-create-tool';
 import type { SunxPeersSeam } from '../harness/tools/sunx-peer-tools';
 import type { ModelAdapter } from '../model/adapter';
-import type { ApprovalDecision, AskUserAnswer, ContextItem, GoalIteration, GoalRun, HistoryStep, SessionEvent, SurfaceActionPayload, SunxPeerRef, TodoItem } from '../types';
+import type { ApprovalDecision, AskUserAnswer, ContextItem, GoalRun, HistoryStep, SessionEvent, SurfaceActionPayload, SunxPeerRef, TodoItem } from '../types';
 import { chainToHistoryItems, compactSessionAuto, contextOverAutoCompactionThreshold } from '../harness/context';
 import { newId } from '../ids';
 import { applyBoardEvent, emptyBoard } from '../taskboard/model';
@@ -31,7 +31,6 @@ import { buildWakeNotice } from '../session/wake-host';
 import type { WakeTaskInput, RestoredInterrupted, RestoredMaterial } from '../session/wake';
 import { TimerController } from '../session/timer';
 import { readSessionMeta, writeSessionMeta, sessionsDir, journalDisplayTitle } from '../session/journal';
-import { distillGoalNameViaModel } from './goal-name';
 import { resolveRunWindow, wakeMaxChainEnv } from '../config/termination-config';
 import { settingsEnvForRoot } from '../config/settings';
 import { derivePlanName, parseNumberedSteps, planModeNote } from '../harness/plan-flow';
@@ -46,7 +45,7 @@ import type { Artifact, ChangeFile, TurnFileChange } from '../types';
 import { mergeRunArtifacts, type AggregatedArtifact } from './artifacts-handlers';
 import type { ApprovalFrame, AskFrame, DaemonFrame, PlanApprovalFrame } from './daemon-wire';
 import { suspendApprovalOn, suspendAskOn, awaitPlanApprovalOn, resolvePendingPlanApprovalOn, denyPlanPendingsOn, resolvePendingApprovalOn, resolvePendingAskOn, denyPendingOn, pendingSnapshotOn, pendingFramesOn, type PendingEntry, type SnapshotPendingRow } from './session-approval';
-import { goalsSnapshotOn, emitGoalFrameOn, ensureGoalsLoadedOn, syncGoalsMetaOn, controlGoalOn } from './session-goal';
+import { goalsSnapshotOn, emitGoalFrameOn, controlGoalOn, beginGoalRunOn, goalNodeHooksOn, finishGoalOn, type GoalRunState } from './session-goal';
 import { syncSessionStoresOn, hookJournalSinkOn, ensureBrowserKeyOn, ensureMintedWithBirthOn, ensureJournalMintedOn, ensureSunxBirthOn, persistSnapshotRowOn, shadowJournalEventsOn } from './session-journal';
 import { diffPreImageForOn, snapshotByCallOn, turnChangeForOn, artifactsAggregatedOn } from './session-snapshot';
 import { setTierOn, clearTierOn, setEffortOn, clearEffortOn, setModelOn, persistSelectionOn, scheduleCreateDefaultsOn, currentModelIdOn } from './session-selection';
@@ -1275,39 +1274,15 @@ ${current ?? ''}`;
     const planNote = armed ? planModeNote(resolvePromptSlot('plan-doc', this.runtimeImpl.harness.configRoot).body) : undefined;
     const recipeNote = wake === undefined ? opts?.recipe : undefined; // 提示词注入命令仅用户路径（唤醒轮零配方）
     // 目标记录（/goal）：开轮前建档/续档；真实轮次由 loop 节点钩子按 agent/check 成对推进
-    let goalRecord: GoalRun | undefined;
-    let goalIteration: GoalIteration | undefined;
-    let goalRound = 0;
-    if (wake === undefined && opts?.loop === true) {
-      ensureGoalsLoadedOn(this);
-      const existing = opts.goalId !== undefined ? this.goals.find((g) => g.id === opts.goalId) : undefined;
-      if (existing !== undefined) {
-        goalRecord = existing;
-        goalRecord.status = 'running';
-        delete goalRecord.endedAt;
-        delete goalRecord.error;
-        goalRound = goalRecord.iterations.length;
-      } else {
-        goalRecord = { id: newId('goal'), text: goal, status: 'running', startedAt: Date.now(), iterations: [] };
-        this.goals.push(goalRecord);
-      }
-      this.activeGoalId = goalRecord.id;
-      this.goalEndIntent = undefined;
-      // 目标名称程序性调用(2026-12-28 用户裁定「调整和新的目标发出时程序性调用直接生成目标名称」):
-      // 新建与调整/继续共用此分支——后台小调用不阻断执行,回填 record.name(缺失=显示原文)
-      void distillGoalNameViaModel(this.runtimeImpl.harness.model, goalRecord.text)
-        .then((name) => {
-          if (name === null || goalRecord === undefined || goalRecord.status === 'done' || goalRecord.status === 'ended') return;
-          goalRecord.name = name;
-          syncGoalsMetaOn(this);
-          emitGoalFrameOn(this);
-        })
-        .catch(() => { /* fail-bounded:名称生成失败保持原文 */ });
-    }
+    // （goal 域运行块出叶 session-goal——beginGoalRunOn/goalNodeHooksOn/finishGoalOn,闭合同组
+    // 局部态经 GoalRunState 袋承载,登记态与 run 选项装配留宿主）
+    const goalState: GoalRunState = wake === undefined && opts?.loop === true
+      ? beginGoalRunOn(this, this.runtimeImpl.harness.model, goal, opts.goalId)
+      : { round: 0 };
     // 轮次 checkpoint 寻址键:run-open 条目 seq——GUI run 条 key(`k<seq>`)同源,
     // 跨重启稳定(journal seq 原样随档),turn-diff/turn-restore 端点按 run+path 寻址
     const runSeq = this.kernel.openRun();
-    if (goalRecord !== undefined) emitGoalFrameOn(this);
+    if (goalState.record !== undefined) emitGoalFrameOn(this);
     let runOutcome: import('../types').RunOutcome | undefined; // G14.89 finally 续发判停
     // 轮收尾观察面本地记账（定时任务 Task 4）：收尾在 then 计算、finally 回调；
     // 异常路径（runTask 拒绝）then 可能没算出——finally 回退到 startedAt 兜底有限值
@@ -1318,84 +1293,16 @@ ${current ?? ''}`;
         // /goal 自动验收修正环（TUI runGoalFlow 同引擎,runLoop 主链入口）：LoopRunResult 归一 RunOutcome 面
         // （轮收尾 bookkeeping/续发判停/GUI run 行全按既有 RunOutcome 消费,零第二套收尾）；
         // 收尾判据结果经 notice 泵上屏（TUI runGoalFlow 同口径,daemon 恒英文规范产出）
-        const finishGoal = (r: { status: 'done' | 'failed' | 'paused'; error?: string } | undefined): void => {
-          if (goalRecord === undefined) return;
-          const now = Date.now();
-          if (goalIteration !== undefined) {
-            if (goalIteration.endedAt === undefined) goalIteration.endedAt = now;
-            if (goalIteration.status === 'running' || goalIteration.status === 'verifying') {
-              goalIteration.status = r?.status === 'done' ? 'passed' : r?.status === 'paused' ? 'paused' : 'failed';
-            }
-          }
-          const intent = this.goalEndIntent;
-          if (intent === 'stop' || intent === 'adjust') {
-            goalRecord.status = 'ended';
-          } else if (intent === 'pause') {
-            goalRecord.status = 'paused';
-          } else if (r?.status === 'done') {
-            goalRecord.status = 'done';
-          } else if (r?.status === 'paused') {
-            goalRecord.status = 'paused';
-          } else if (r !== undefined) {
-            goalRecord.status = 'failed';
-            if (r.error !== undefined) goalRecord.error = r.error;
-          }
-          goalRecord.endedAt = now;
-          emitGoalFrameOn(this);
-          const goalNotice = userNotice(goalRecord.status === 'done'
-            ? 'notice.goal.completed'
-            : goalRecord.status === 'paused'
-              ? 'notice.goal.paused'
-              : goalRecord.status === 'ended'
-                ? 'notice.goal.ended'
-                : 'notice.goal.notCompleted');
-          this.pump({ type: 'notice', text: goalNotice.text, i18n: goalNotice.i18n, ts: now });
-        };
+        const finishGoal = (r: { status: 'done' | 'failed' | 'paused'; error?: string } | undefined): void =>
+          finishGoalOn(this, goalState, r);
+        const goalHooks = goalNodeHooksOn(this, goalState, opts?.goalWake);
         return this.runtimeImpl
           .runLoop(goal, {
             signal: abort.signal,
             ...(this.tier ? { tier: this.tier } : {}),
             ...(this.effort ? { effort: this.effort } : {}),
-            onNodeStart: (node) => {
-              if (goalRecord === undefined) return;
-              if (node.id === 'agent') {
-                goalRound += 1;
-                // 轮次来源标记(2026-12-28 用户裁定「第一次调整是目标调整,下面就是目标迭代了」):
-                // adjust 轮首调=adjust(前缀「目标调整」)、后续=iteration(payload 无 kind=「目标迭代」分支)
-                const iterKind = opts?.goalWake === 'adjust'
-                  ? (goalRecord.iterations.some((it) => it.kind === 'adjust') ? 'iteration' : 'adjust')
-                  : opts?.goalWake;
-                goalIteration = { round: goalRound, ...(iterKind !== undefined ? { kind: iterKind } : {}), startedAt: Date.now(), status: 'running' };
-                goalRecord.iterations.push(goalIteration);
-                goalRecord.status = 'running';
-                delete goalRecord.endedAt;
-                delete goalRecord.error;
-                // 轮次头 marker（GUI 渲染「目标迭代 {名}，正在运行 N 秒」run 行前缀，bg-wake 同族）：
-                // 首轮自带 /goal 命令气泡免标（用户裁定首轮即正常运行形态）；调整/续走轮无命令气泡，
-                // 唤醒标即轮次分流的可见面；payload kind 随轮落档=GUI 前缀分流「目标调整/目标续走」
-                if (goalRound > 1 || opts?.goalWake !== undefined) {
-                  const wakeKind = opts?.goalWake === 'adjust' ? (iterKind === 'adjust' ? 'adjust' : undefined) : opts?.goalWake;
-                  this.pump({ type: 'notice', text: '', payload: { goalIteration: { goalId: goalRecord.id, round: goalRound, startedAt: goalIteration.startedAt, ...(wakeKind !== undefined ? { kind: wakeKind } : {}) } }, ts: Date.now() });
-                }
-                emitGoalFrameOn(this);
-              } else if (node.id === 'check' && goalIteration !== undefined) {
-                goalIteration.status = 'verifying';
-                emitGoalFrameOn(this);
-              }
-            },
-            onNodeEnd: (node, out) => {
-              if (goalRecord === undefined || goalIteration === undefined || node.id !== 'check') return;
-              const crit = (out.criteria ?? []).map((c) => ({
-                desc: (c.desc ?? '').trim() || 'condition',
-                passed: c.passed === true,
-                ...(c.evidence !== undefined && c.evidence !== '' ? { evidence: c.evidence } : {}),
-              }));
-              goalIteration.criteria = crit.length > 0 ? crit : undefined;
-              goalIteration.endedAt = Date.now();
-              if (out.status === 'done' || out.status === 'pass') goalIteration.status = 'passed';
-              else if (out.status === 'fail') goalIteration.status = out.terminal?.error?.toLowerCase().includes('unsatisfiable') === true ? 'impossible' : 'failed';
-              emitGoalFrameOn(this);
-            },
+            onNodeStart: goalHooks.onNodeStart,
+            onNodeEnd: goalHooks.onNodeEnd,
           })
           .then((r) => {
             finishGoal(r);
