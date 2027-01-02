@@ -105,7 +105,7 @@ window.sunshinexHtmlApp = Object.freeze({
 允许 method：
 
 - `send-message`：`{ text: string }`，trim 后非空，≤ 4000 字符；流式草稿态忽略；
-- `size-changed`：`{ height: number }`，页面全高原样上报（sanity 上限 20000，非法值忽略）；显示面自理缩放与下限；
+- `size-changed`：`{ height: number }`，页面全高原样上报（非法值忽略）；解析层 `clampHtmlAppHeight` 钳制 160–600 后交显示面直用；
 - `report-error`：`{ message: string }`（prelude 捕获 window error / unhandledrejection；截断 ≤ 200 字符；
   仅最终态显示轻量错误提示）。
 
@@ -146,7 +146,7 @@ assistant markdown
 
 - `gui/src/surfaces/html-app/html-runtime.ts`（纯函数，无 React/浏览器依赖可直接单测）：
   - 常量：`HTML_APP_LANG='html-app'`、`HTML_APP_MAX_BYTES=256*1024`、`HTML_APP_MAX_MESSAGE=4000`、
-    `HTML_APP_HEIGHT_MIN=160`、`HTML_APP_HEIGHT_MAX=900`、`HTML_APP_HEIGHT_DEFAULT=360`；
+    `HTML_APP_HEIGHT_MIN=160`、`HTML_APP_HEIGHT_MAX=600`、`HTML_APP_HEIGHT_DEFAULT=360`；
   - `HTML_APP_CSP` / `buildHtmlAppCsp()`；
   - `autoCloseHtml(html)`：辅助闭合；
   - `buildHtmlAppDocument(html)`：辅助闭合 + 文档结构补齐 + CSP meta + prelude 注入；
@@ -174,7 +174,7 @@ assistant markdown
 
 - 单块 HTML 上限：256 KB（原始围栏内容字节数）；超限不执行，回退错误条 + 源码。
 - 发送消息上限：4000 字符（trim 后非空）；超限拒绝并显示宿主错误。
-- **统一虚拟视口宽 1080px**：页面永远按 1080px 排版——行内卡片按列宽 CSS zoom 等比缩放显示（与放大灯箱同一排版，只是尺寸不同）；页面全高显示（行内高度 = 页面自报全高 × 适配缩放，下限 120px 防病态矮页），无内部滚动条；灯箱内 Ctrl/⌘+滚轮缩放 + 原生滚动浏览。
+- **1:1 视口 + 内部滚动**：页面按 1:1 排版——行内 iframe 宽=列宽，高度=页面自报高钳制值（160–600，缺省 360），内部滚动；沙箱页滚动条=项目同款（5px 细条圆角 thumb，沙箱内无 CSS 变量、按 prefers-color-scheme 硬编码亮暗二态）；放大灯箱=同宽居中（`min(1080px, calc(100vw - 96px))`）承载同一 1:1 排版，仅可视面更宽。
 - 草稿预览节流：150–250ms；不可并发重建。
 - 不持久化本地状态；不缓存 iframe。
 
@@ -210,7 +210,7 @@ assistant markdown
   - 桥白名单：source/nonce 校验、未知 method 忽略、draft 忽略 send-message、空/超长拒绝；
   - 确认弹窗：未确认不调用提交，取消无副作用，确认调用 `onSubmitPlain` 一次，失败保留弹窗并显示错误，
     在途/打开期间忽略新请求；
-  - 页面全高上报（显示面自理缩放）；report-error 最终态提示、draft 静默；沙箱不可用/加载失败回退错误条 + 源码；
+  - 页面高度上报钳制显示（160–600）；report-error 最终态提示、draft 静默；沙箱不可用/加载失败回退错误条 + 源码；
   - 普通 `html` 围栏仍为 `CodeBlock`；已有 A2UI/MCP Apps 渲染不受影响。
 - 门禁：`gui tsc --noEmit`、相关 vitest 全绿、`pnpm gui:build`。
 
