@@ -33,13 +33,14 @@ function dispatchView(fake: FakeFrameWindow, nonce: string, envelope: unknown): 
   }));
 }
 
-async function mountHost(overrides: Partial<{ html: string; draft: boolean; conn?: Connection; onSubmitMessage?: (text: string) => Promise<void>; sandboxOriginOverride?: string }> = {}) {
+async function mountHost(overrides: Partial<{ html: string; draft: boolean; conn?: Connection; onSubmitMessage?: (text: string) => Promise<void>; sandboxOriginOverride?: string; onZoomWheel?: (deltaY: number, x: number, y: number) => void }> = {}) {
   const props = {
     html: overrides.html ?? '<div id="app">hi</div>',
     draft: overrides.draft ?? false,
     conn: overrides.conn ?? makeConn(),
     onSubmitMessage: overrides.onSubmitMessage ?? vi.fn(async () => {}),
     ...(overrides.sandboxOriginOverride !== undefined ? { sandboxOriginOverride: overrides.sandboxOriginOverride } : {}),
+    ...(overrides.onZoomWheel !== undefined ? { onZoomWheel: overrides.onZoomWheel } : {}),
   };
   const view = render(<HtmlAppHost {...props} />);
   await waitFor(() => expect(view.container.querySelector('iframe')).not.toBeNull());
@@ -145,12 +146,19 @@ describe('HtmlAppHost bridge and confirmation', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('clamps reported height to 160–600 and shows final runtime errors only', async () => {
+  it('relays iframe ctrl+wheel zoom to onZoomWheel with iframe coords', async () => {
+    const onZoomWheel = vi.fn();
+    const { fake, init } = await mountHost({ onZoomWheel });
+    dispatchView(fake, init.nonce, { type: 'sx-html-app', method: 'zoom-wheel', params: { deltaY: -120, x: 30, y: 40 } });
+    expect(onZoomWheel).toHaveBeenCalledWith(-120, 30, 40);
+  });
+
+  it('reports raw page height to iframe height (display surface decides scaling) and shows final runtime errors only', async () => {
     const { view, fake, init } = await mountHost();
     dispatchView(fake, init.nonce, { type: 'sx-html-app', method: 'size-changed', params: { height: 10 } });
-    await waitFor(() => expect((view.container.querySelector('iframe') as HTMLIFrameElement).style.height).toBe('160px'));
+    await waitFor(() => expect((view.container.querySelector('iframe') as HTMLIFrameElement).style.height).toBe('120px')); // 120px 下限防病态矮页
     dispatchView(fake, init.nonce, { type: 'sx-html-app', method: 'size-changed', params: { height: 9999 } });
-    await waitFor(() => expect((view.container.querySelector('iframe') as HTMLIFrameElement).style.height).toBe('600px'));
+    await waitFor(() => expect((view.container.querySelector('iframe') as HTMLIFrameElement).style.height).toBe('600px')); // 行内视口钳制 600
     dispatchView(fake, init.nonce, { type: 'sx-html-app', method: 'report-error', params: { message: 'boom' } });
     expect(await screen.findByText('Page reported an error: boom')).toBeDefined();
   });

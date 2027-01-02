@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ReactNode } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { HtmlAppBlock } from './HtmlAppBlock';
 import { registerHtmlAppBlock } from './register';
@@ -19,12 +18,6 @@ vi.mock('./HtmlAppHost', () => ({
 vi.mock('../../pages/chat/md-render', () => ({
   CodeBlock: ({ code, lang, bare }: { code: string; lang?: string; bare?: boolean }) => (
     <pre data-testid="source-code" data-lang={lang} data-bare={String(bare === true)}>{code}</pre>
-  ),
-  PreviewModal: ({ title, onClose, children }: { title: string; onClose: () => void; children?: ReactNode }) => (
-    <div data-testid="zoom-modal" data-title={title}>
-      {children}
-      <button type="button" data-testid="zoom-close" onClick={onClose}>close</button>
-    </div>
   ),
 }));
 
@@ -118,7 +111,7 @@ describe('HtmlAppBlock', () => {
     expect(screen.getByTestId('host')).toBeDefined(); // 回退态(错误条+源码)由宿主承载
   });
 
-  it('zoom button (preview only) opens an enlarged host in a fullscreen modal', () => {
+  it('zoom opens the fullscreen lightbox (reload/zoom/close buttons, fill host); Esc closes', () => {
     const { container } = renderBlock('<p>zoom me</p>', false, { conn: { mcpSandboxConfig: vi.fn() } as never });
     expect(screen.getByRole('button', { name: 'Zoom preview' })).toBeDefined();
     // 源码视图无放大钮（放大的是渲染页）
@@ -126,13 +119,20 @@ describe('HtmlAppBlock', () => {
     expect(screen.queryByRole('button', { name: 'Zoom preview' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
     fireEvent.click(screen.getByRole('button', { name: 'Zoom preview' }));
-    const modal = screen.getByTestId('zoom-modal');
-    expect(modal.getAttribute('data-title')).toBe('Zoom preview');
-    const zoomHost = modal.querySelector('[data-testid="host"]');
+    const lightbox = screen.getByRole('dialog', { name: 'Zoom preview' });
+    expect(lightbox).toBeDefined();
+    const zoomHost = lightbox.querySelector('[data-testid="host"]');
     expect(zoomHost?.getAttribute('data-html')).toBe('<p>zoom me</p>');
-    fireEvent.click(screen.getByTestId('zoom-close'));
-    expect(screen.queryByTestId('zoom-modal')).toBeNull();
-    expect(container.querySelector('[data-testid="host"]')).not.toBeNull(); // 内联预览不受影响
+    // 浏览器式按钮在座
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Zoom in' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Zoom out' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Reset view' })).toBeDefined();
+    expect(lightbox.querySelector('.sx-html-app-lightbox-zoom')?.textContent).toBe('100%');
+    // 关闭：内联预览不受影响
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog', { name: 'Zoom preview' })).toBeNull();
+    expect(container.querySelector('[data-testid="host"]')).not.toBeNull();
   });
 
   it('registers only html-app fences and leaves ordinary html code blocks alone', () => {
