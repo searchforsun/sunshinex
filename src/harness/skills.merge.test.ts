@@ -4,17 +4,18 @@ import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { createSkillsFacade } from './skills';
+import { createSkillsFacade, pluginSkillLeafDirs } from './skills';
 import { LearnedSkillStore } from './skills/learned';
 
 function makeRoot(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'sunshinex-skillmerge-'));
 }
 
-/** B-P1 内置插件隔离值：sunshinex 二十四技能随包启用（defaultEnabled true），清单长度按夹具标定的用例
- *  经停用槽排除内置贡献（facade.list 走 loadSkills(root) 无 opts 注入口，builtinRoot 隔离不可达）；
- *  路径按仓根 cwd 解析，normSkillDir 归一后命中 */
-const builtinDisabled = ['a2ui', 'agent-creator', 'bro', 'channel-creator', 'custom-domain-creator', 'external-agent-creator', 'global-rules-creator', 'interrogate', 'ketchup', 'mcp-creator', 'plugin-creator', 'project-creator', 'prompt-strategy-creator', 'provider-creator', 'reflect', 'reframe', 'remote-host-creator', 'security-creator', 'sharpen', 'skill-creator', 'skill-installer', 'sunx-creator', 'team-creator', 'voice-creator'].map((id) => path.resolve('plugins/sunshinex/skills', id)).join(',');
+/** B-P1 随包插件隔离值：内置插件技能（defaultEnabled true）随包启用，清单长度按夹具标定的用例
+ *  经停用槽排除插件贡献（facade.list 走 loadSkills(root) 无 opts 注入口，builtinRoot 隔离不可达）；
+ *  槽值取插件技能叶子目录**测试内现扫**派生（产品同源 pluginSkillLeafDirs=装载链 sourceRoot 面，与链
+ *  同 env 基准——模块加载期取值会被桩内首启播种的用户级副本错开），随包种子技能增删零本文件改动 */
+const builtinDisabled = () => pluginSkillLeafDirs(undefined).join(',');
 
 /** 项目根技能：写 <root>/.sunshinex/skills/{id}/skill.md（三级根之项目级） */
 function writeUserSkill(root: string, id: string, name: string): void {
@@ -92,8 +93,8 @@ test('无 .data/skills 目录：零影响，learnedCount 为 0', () => {
   process.env.SUNSHINEX_USER_SKILLS_DIR = path.join(root, 'global-skills');
   // HOME 桩：真家 ~/.claude/.cursor 兼容根技能与真全局 settings 的插件启用面不得泄入 list 长度断言（裸跑隔离，套跑已由 scripts/test-env.cjs 同钉）
   process.env.HOME = path.join(root, 'home');
-  // B-P1：facade.list() 走 loadSkills(root) 无 opts 注入口——内置插件二十四技能贡献经停用槽排除
-  process.env.SUNSHINEX_DISABLED_SKILLS = builtinDisabled;
+  // B-P1：facade.list() 走 loadSkills(root) 无 opts 注入口——随包插件技能贡献经停用槽排除
+  process.env.SUNSHINEX_DISABLED_SKILLS = builtinDisabled();
   try {
     writeUserSkill(root, 'greet', 'Greet');
     const facade = createSkillsFacade(root);
@@ -141,7 +142,9 @@ test('selfcheck 输出含学习技能行（learned: N，空目录显示 0 不崩
       cwd: tmp,
       encoding: 'utf8',
       timeout: 30_000,
-      env: { ...process.env, SUNSHINEX_DATA_DIR: path.join(tmp, '.data'), SUNSHINEX_USER_SKILLS_DIR: path.join(tmp, 'user-skills') },
+      // HOME 钉本用例 tmp：CLI 入口首启播种（ensureGlobalBuiltinPlugins）落 HOME/.sunshinex/plugins——
+      // 继承文件桩 HOME 会把插件副本种进共享桩，用户级遮蔽仓内 builtin 破坏本文件其余用例的槽值/链一致性
+      env: { ...process.env, HOME: path.join(tmp, 'home'), SUNSHINEX_DATA_DIR: path.join(tmp, '.data'), SUNSHINEX_USER_SKILLS_DIR: path.join(tmp, 'user-skills') },
     });
     assert.equal(p.status, 0, `selfcheck 退出码 ${p.status}：${p.stderr}`);
     // selfcheck 数字行在 TTY/FORCE_COLOR 下带 ANSI 着色（管道缺省无色），断言前剥离保证用例 TTY 无关

@@ -149,6 +149,17 @@ export function pluginSkills(root: string | undefined, builtinRoot?: string): Pl
     .flatMap((p) => (p.manifest.skills ?? []).map((rel) => ({ dir: path.join(p.dir, rel), pluginId: p.manifest.id })));
 }
 
+/** 插件技能叶子目录（装载链 sourceRoot 同源单点）：manifest 指向容器目录（如 skills/），
+ *  链上 sourceRoot = 容器/叶目录——叶子展开即停用槽（按叶子精确命中）与测试隔离面的消费形态；
+ *  容器不存在/为空由容错跳过（沿 loadSkillsFrom 尽力而为口径） */
+export function pluginSkillLeafDirs(root: string | undefined, builtinRoot?: string): string[] {
+  return pluginSkills(root, builtinRoot).flatMap((t) =>
+    fs.existsSync(t.dir)
+      ? fs.readdirSync(t.dir, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => path.join(t.dir, e.name))
+      : [],
+  );
+}
+
 /** 链目录 → 插件 id 映射（归一化键，与 disabledSkillDirs 同款 win32 小写口径；扁平根不在映射=undefined） */
 function pluginIdOfSkillDir(root: string | undefined, builtinRoot?: string): (dir: string) => string | undefined {
   const map = new Map(pluginSkills(root, builtinRoot).map((t) => [normSkillDir(t.dir), t.pluginId] as const));
