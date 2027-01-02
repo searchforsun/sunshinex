@@ -14,19 +14,16 @@ import { handleTranscribeRequest } from './transcribe';
 import type { Result } from '../result';
 import type { SessionRuntime } from './session';
 import type { ApprovalDecision, AskUserAnswer } from '../types';
-import { bufferedSessionCount, listSessions, purgeSession, purgeSideJournals, readSessionMeta, sessionsDir, sideJournalsOf, writeSessionMeta } from "../session/journal";
+import { bufferedSessionCount, listSessions, readSessionMeta, sessionsDir, writeSessionMeta } from "../session/journal";
 import { listCommands } from './commands';
 import { msg } from '../i18n';
 import { ARGLESS_COMMANDS, COMMAND_SUPPORT, FREE_TEXT_COMMANDS } from './session-commands';
 import { listSunxPeers, deliverSunxPeerMessage } from './sunx-peers';
 import { RateGuard } from '../rate-guard';
-import { fanoutGroupSend, type GroupsFanoutIo } from './groups-fanout';
-import {
-  createGroup, deleteGroup, groupById, listGroupMembers,
-  listGroupSummaries, prepareGroupSend, readRoom, searchRoom,
-  groupDetailFingerprint, GroupDetailRevTracker, updateGroup,
-  scanSunxContainerSessions, effectiveGroupIdOf, DEFAULT_GROUP_ID, SUNX_GROUP_OWNER_NAME,
-} from './sunx-groups';
+import type { GroupsFanoutIo } from './groups-fanout';
+import { GroupDetailRevTracker } from './sunx-groups';
+import * as groupsHandlers from './groups-handlers';
+import type { GroupsHandlerIo } from './groups-handlers';
 import { gitChangeRoutes, type GitChangeRouteIo } from './git-routes';
 import * as sessionAddressing from './session-addressing';
 import type { SessionAddressingIo } from './session-addressing';
@@ -87,7 +84,7 @@ import { handleCacheClear, handleCacheStatus } from './cache-handlers';
 import type { CacheHandlerIo } from './cache-handlers';
 import { WsHub } from './daemon-ws';
 import { startBuiltinFacade } from './cdp-facade';
-import { reapBuiltinBrowsers as reapBuiltinBrowsersHost, sweepOrphanBrowserState, purgeBrowserState } from './builtin-browser';
+import { reapBuiltinBrowsers as reapBuiltinBrowsersHost, sweepOrphanBrowserState } from './builtin-browser';
 import { ChannelsEngine } from './channels/engine';
 import { ChannelsBindingsStore, channelsBindingsFile } from './channels/store';
 import * as channelsHandlers from './channels/handlers';
@@ -1483,14 +1480,14 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     // 组/总览页数据源单点（宿主 /sessions 聚合不再过路 sunx）
     { method: 'GET', path: '/sunx/sessions', auth: true, run: async (_req, res) => this.handleSunxSessions(res) },
     // 群组面（群组规格 §4.1）：群 CRUD / 详情 / 房间读取 / 查询 / 群主发送
-    { method: 'GET', path: '/sunx/groups', auth: true, run: async (_req, res) => this.handleSunxGroupsList(res) },
-    { method: 'POST', path: '/sunx/groups', auth: true, run: (req, res) => this.handleSunxGroupCreate(req, res) },
-    { method: 'GET', path: '/sunx/groups/:id', auth: true, run: async (_req, res, p) => this.handleSunxGroupDetail(res, p.id) },
-    { method: 'PATCH', path: '/sunx/groups/:id', auth: true, run: (req, res, p) => this.handleSunxGroupPatch(req, res, p.id) },
-    { method: 'DELETE', path: '/sunx/groups/:id', auth: true, run: async (_req, res, p) => this.handleSunxGroupDelete(res, p.id) },
-    { method: 'GET', path: '/sunx/groups/:id/messages', auth: true, run: async (req, res, p) => this.handleSunxGroupMessages(req, res, p.id) },
-    { method: 'GET', path: '/sunx/groups/:id/search', auth: true, run: async (req, res, p) => this.handleSunxGroupSearch(req, res, p.id) },
-    { method: 'POST', path: '/sunx/groups/:id/send', auth: true, run: async (req, res, p) => this.handleSunxGroupSend(req, res, p.id) },
+    { method: 'GET', path: '/sunx/groups', auth: true, run: async (_req, res) => groupsHandlers.handleSunxGroupsList(this.groupsIo, res) },
+    { method: 'POST', path: '/sunx/groups', auth: true, run: (req, res) => groupsHandlers.handleSunxGroupCreate(this.groupsIo, req, res) },
+    { method: 'GET', path: '/sunx/groups/:id', auth: true, run: async (_req, res, p) => groupsHandlers.handleSunxGroupDetail(this.groupsIo, res, p.id) },
+    { method: 'PATCH', path: '/sunx/groups/:id', auth: true, run: (req, res, p) => groupsHandlers.handleSunxGroupPatch(this.groupsIo, req, res, p.id) },
+    { method: 'DELETE', path: '/sunx/groups/:id', auth: true, run: async (_req, res, p) => groupsHandlers.handleSunxGroupDelete(this.groupsIo, res, p.id) },
+    { method: 'GET', path: '/sunx/groups/:id/messages', auth: true, run: async (req, res, p) => groupsHandlers.handleSunxGroupMessages(this.groupsIo, req, res, p.id) },
+    { method: 'GET', path: '/sunx/groups/:id/search', auth: true, run: async (req, res, p) => groupsHandlers.handleSunxGroupSearch(this.groupsIo, req, res, p.id) },
+    { method: 'POST', path: '/sunx/groups/:id/send', auth: true, run: async (req, res, p) => groupsHandlers.handleSunxGroupSend(this.groupsIo, req, res, p.id) },
     // 归档面:双寻址(daemon 会话 id 或 journalId)+ 跨工作区归档列表(归档页消费)
     { method: 'POST', path: '/session/:id/archive', auth: true, run: async (req, res, p) => {
         const parsed = await this.readJson(req);
@@ -2275,223 +2272,32 @@ const PTY_PERSIST_INTERVAL_MS = 5_000;
     sessionHandlers.handleSunxSessions(this.sessionIo, res);
   }
 
-  // ─── 群组面（群组规格 §4.1）────────────────────────────────────────────────────────
-
-  private handleSunxGroupsList(res: http.ServerResponse): void {
-    this.send(res, 200, { groups: listGroupSummaries() });
-  }
-
-  private async handleSunxGroupCreate(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-    const parsed = await this.readJson(req);
-    if (!parsed.ok) return this.send(res, parsed.status, { error: parsed.error });
-    const name = (parsed.body as { name?: unknown }).name;
-    if (typeof name !== 'string') return this.send(res, 400, { error: 'group name required' });
-    const r = createGroup(name);
-    if (!r.ok) return this.send(res, r.error === 'group name already exists' ? 409 : 400, { error: r.error });
-    // 群组创建后即时刷新广播（spec §6.4）：侧栏订阅 config-changed sunx-groups 重拉群组
-    this.broadcastFrame({ kind: 'config-changed', resource: 'sunx-groups', scope: 'global', root: null });
-    this.send(res, 200, { ok: true, group: r.group });
-  }
-
-  private async handleSunxGroupPatch(req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
-    const parsed = await this.readJson(req);
-    if (!parsed.ok) return this.send(res, parsed.status, { error: parsed.error });
-    const body = (parsed.body ?? {}) as {
-      name?: unknown; peerRateLimitPerMinute?: unknown; peerLoopDepthCap?: unknown;
-      peerDuplicateGuard?: unknown; hideMemberInteractions?: unknown;
-    };
-    const patch: { name?: string; peerRateLimitPerMinute?: number | null; peerLoopDepthCap?: number | null; peerDuplicateGuard?: boolean; hideMemberInteractions?: boolean } = {};
-    if (body.name !== undefined) {
-      if (typeof body.name !== 'string') return this.send(res, 400, { error: 'group name required' });
-      patch.name = body.name;
-    }
-    if (body.peerRateLimitPerMinute !== undefined) {
-      const v = body.peerRateLimitPerMinute;
-      if (v !== null && typeof v !== 'number') {
-        return this.send(res, 400, { error: 'peerRateLimitPerMinute must be an integer between 0 and 1000' });
-      }
-      patch.peerRateLimitPerMinute = v === null ? null : v;
-    }
-    if (body.peerLoopDepthCap !== undefined) {
-      const v = body.peerLoopDepthCap;
-      if (v !== null && typeof v !== 'number') {
-        return this.send(res, 400, { error: 'peerLoopDepthCap must be an integer between 0 and 1000' });
-      }
-      patch.peerLoopDepthCap = v === null ? null : v;
-    }
-    if (body.peerDuplicateGuard !== undefined) {
-      if (typeof body.peerDuplicateGuard !== 'boolean') {
-        return this.send(res, 400, { error: 'peerDuplicateGuard must be a boolean' });
-      }
-      patch.peerDuplicateGuard = body.peerDuplicateGuard;
-    }
-    if (body.hideMemberInteractions !== undefined) {
-      if (typeof body.hideMemberInteractions !== 'boolean') {
-        return this.send(res, 400, { error: 'hideMemberInteractions must be a boolean' });
-      }
-      patch.hideMemberInteractions = body.hideMemberInteractions;
-    }
-    if (
-      patch.name === undefined &&
-      patch.peerRateLimitPerMinute === undefined &&
-      patch.peerLoopDepthCap === undefined &&
-      patch.peerDuplicateGuard === undefined &&
-      patch.hideMemberInteractions === undefined
-    ) {
-      return this.send(res, 400, { error: 'group setting required' });
-    }
-    const r = updateGroup(id, patch);
-    if (!r.ok) return this.send(res, r.error === 'group not found' ? 404 : r.error === 'group name already exists' ? 409 : 400, { error: r.error });
-    // 群组改名/设置变更后即时刷新广播（spec §6.4）：侧栏订阅 config-changed sunx-groups 重拉群组
-    this.broadcastFrame({ kind: 'config-changed', resource: 'sunx-groups', scope: 'global', root: null });
-    this.send(res, 200, { ok: true, group: r.group });
-  }
-
-  private async handleSunxGroupDelete(res: http.ServerResponse, id: string): Promise<void> {
-    if (groupById(id) === undefined) return this.send(res, 404, { error: 'group not found' });
-    if (id === DEFAULT_GROUP_ID) return this.send(res, 409, { error: 'default group cannot be deleted' });
-    // 收集群内全部成员（含归档）及其域：先拆相关运行时，再清会话档与独占域目录（不可恢复）
-    const members: Array<{ id: string; dataDir: string }> = [];
-    const domains = new Set<string>();
-    for (const { r, meta, dataDir } of scanSunxContainerSessions()) {
-      if (effectiveGroupIdOf(meta) !== id) continue;
-      members.push({ id: r.id, dataDir });
-      domains.add(dataDir);
-    }
-    const memberIds = new Set(members.map((m) => m.id));
-    for (const [key, rt] of [...this.sessions.entries()]) {
-      const jid = rt.attachedJournalId;
-      if ((jid === undefined || !memberIds.has(jid)) && !domains.has(rt.dataDir)) continue;
-      this.denyPendingFor(key);
-      try {
-        await rt.teardown();
-      } catch {
-        /* 尽力收口，继续清理 */
-      }
-      this.sessions.delete(key);
-      this.unwatchProjectRoot(rt.root);
-      this.sealAndKillPtyFor(key, jid);
-      if (this.active === key) this.active = undefined;
-    }
-    const container = sunxContainerDir();
-    for (const m of members) {
-      const sideIds = sideJournalsOf(m.dataDir, m.id);
-      purgeSession(m.dataDir, m.id);
-      purgeSideJournals(m.dataDir, m.id);
-      purgeBrowserState(m.dataDir, m.id);
-      for (const sid of sideIds) purgeBrowserState(m.dataDir, sid);
-    }
-    for (const dataDir of domains) {
-      const slugDir = path.dirname(dataDir);
-      if (slugDir === container || !slugDir.startsWith(container + path.sep)) continue;
-      try {
-        fs.rmSync(slugDir, { recursive: true, force: true });
-      } catch {
-        /* 尽力清理 */
-      }
-    }
-    for (const job of [...this.scheduleEngine.list()]) {
-      if (job.target !== 'sunx') continue;
-      if ((job.targetJournalId !== undefined && memberIds.has(job.targetJournalId)) || job.targetGroupId === id) {
-        this.scheduleEngine.remove(job.id);
-      }
-    }
-    const r = deleteGroup(id);
-    if (!r.ok) return this.send(res, r.error === 'group not found' ? 404 : 409, { error: r.error });
-    this.send(res, 200, { ok: true });
-  }
-
   /** 群详情 rev 记账器（4B-3）：详情响应带单调整数 rev——GUI 轮询先比 rev 相等即 O(1) 短路
    *  （不 setState 不全量 stringify）。指纹=rebuild 详情的同一批输入（群记录+成员行全部可见字段）,
    *  任何 detail 可见变更（改名/成员进出/归档/运行态起落/ask 挂起增减/runs·steps 推进）指纹必变
    *  ⇒ rev 自增;静止轮询 rev 原值。 */
   private readonly groupDetailRevs = new GroupDetailRevTracker();
 
-  private handleSunxGroupDetail(res: http.ServerResponse, id: string): void {
-    const group = groupById(id);
-    if (group === undefined) return this.send(res, 404, { error: 'group not found' });
-    const members = listGroupMembers(id, this.sessions);
-    const rev = this.groupDetailRevs.revOf(id, groupDetailFingerprint(group, members));
-    this.send(res, 200, {
-      group,
-      members,
-      owner: { id, name: SUNX_GROUP_OWNER_NAME, kind: 'group' },
-      rev,
-    });
-  }
-
-  private handleSunxGroupMessages(req: http.IncomingMessage, res: http.ServerResponse, id: string): void {
-    const group = groupById(id);
-    if (group === undefined) return this.send(res, 404, { error: 'group not found' });
-    const sp = urlOf(req).searchParams;
-    const num = (key: string): number | undefined | null => {
-      const raw = sp.get(key);
-      if (raw === null) return undefined;
-      const n = Number(raw);
-      return Number.isFinite(n) && n >= 0 ? Math.floor(n) : null;
+  /** 群组面 handlers 触点面（群组规格 §4.1;D73 批 HTTP 面迁 groups-handlers.ts——D31 io 注入
+   *  handler 族同形,scheduleHandlerIo/sessionAddressingIo 先例,getter 每请求组装当帧触点;
+   *  send/readJson 复用 daemon 单点,sessions/生命周期收尾/记账器/fanout 触点=实例态注入） */
+  private get groupsIo(): GroupsHandlerIo {
+    return {
+      send: (res, status, body) => this.send(res, status, body),
+      readJson: (req, cap) => this.readJson(req, cap),
+      broadcastFrame: (frame) => this.broadcastFrame(frame),
+      sessions: this.sessions,
+      denyPendingFor: (sessionId) => this.denyPendingFor(sessionId),
+      unwatchProjectRoot: (root) => this.unwatchProjectRoot(root),
+      sealAndKillPtyFor: (key, journalId) => this.sealAndKillPtyFor(key, journalId),
+      activeKey: () => this.active,
+      clearActive: () => {
+        this.active = undefined;
+      },
+      engine: this.scheduleEngine,
+      groupDetailRevs: this.groupDetailRevs,
+      groupsFanoutIo: this.groupsFanoutIo,
     };
-    const after = num('after');
-    const before = num('before');
-    const limit = num('limit');
-    if (after === null || before === null || limit === null) return this.send(res, 400, { error: 'invalid cursor' });
-    const r = readRoom(id, {
-      ...(after !== undefined ? { after } : {}),
-      ...(before !== undefined ? { before } : {}),
-      ...(limit !== undefined ? { limit } : {}),
-    });
-    this.send(res, 200, { group, ...r });
-  }
-
-  private handleSunxGroupSearch(req: http.IncomingMessage, res: http.ServerResponse, id: string): void {
-    if (groupById(id) === undefined) return this.send(res, 404, { error: 'group not found' });
-    const sp = urlOf(req).searchParams;
-    const q = sp.get('q') ?? '';
-    const rawLimit = sp.get('limit');
-    const limit = rawLimit === null ? 50 : Number(rawLimit);
-    if (!Number.isFinite(limit) || limit <= 0) return this.send(res, 400, { error: 'invalid limit' });
-    this.send(res, 200, { results: searchRoom(id, q, Math.floor(limit)) });
-  }
-
-  private async handleSunxGroupSend(req: http.IncomingMessage, res: http.ServerResponse, id: string): Promise<void> {
-    const parsed = await this.readJson(req, 32 * 1024 * 1024); // 图片随行（≤8 张，通道 submit 同口径）
-    if (!parsed.ok) return this.send(res, parsed.status, { error: parsed.error });
-    const body = (parsed.body ?? {}) as {
-      text?: unknown; images?: unknown; mentions?: unknown; mentionAll?: unknown;
-      replyTo?: unknown; clientMsgId?: unknown; model?: unknown; effort?: unknown; mode?: unknown;
-    };
-    if (typeof body.text !== 'string') return this.send(res, 400, { error: 'text required' });
-    if (body.images !== undefined && (!Array.isArray(body.images) || body.images.some((x) => typeof x !== 'string'))) {
-      return this.send(res, 400, { error: 'images must be an array of data URLs' });
-    }
-    if (body.mentions !== undefined && (!Array.isArray(body.mentions) || body.mentions.some((x) => typeof x !== 'string'))) {
-      return this.send(res, 400, { error: 'mentions must be an array of ids' });
-    }
-    if (body.mentionAll !== undefined && typeof body.mentionAll !== 'boolean') {
-      return this.send(res, 400, { error: 'mentionAll must be a boolean' });
-    }
-    if (body.replyTo !== undefined && typeof body.replyTo !== 'string') return this.send(res, 400, { error: 'replyTo must be a string' });
-    if (body.clientMsgId !== undefined && typeof body.clientMsgId !== 'string') return this.send(res, 400, { error: 'clientMsgId must be a string' });
-    if (body.model !== undefined && typeof body.model !== 'string') return this.send(res, 400, { error: 'model must be a string' });
-    if (body.effort !== undefined && typeof body.effort !== 'string') return this.send(res, 400, { error: 'effort must be a string' });
-    if (body.mode !== undefined && typeof body.mode !== 'string') return this.send(res, 400, { error: 'mode must be a string' });
-    const members = listGroupMembers(id, this.sessions, true);
-    const prep = prepareGroupSend(id, {
-      text: body.text,
-      ...(body.images !== undefined ? { images: body.images as string[] } : {}),
-      ...(body.mentions !== undefined ? { mentions: body.mentions as string[] } : {}),
-      ...(body.mentionAll !== undefined ? { mentionAll: body.mentionAll as boolean } : {}),
-      ...(body.replyTo !== undefined ? { replyTo: body.replyTo as string } : {}),
-      ...(body.clientMsgId !== undefined ? { clientMsgId: body.clientMsgId as string } : {}),
-      ...(body.model !== undefined ? { model: body.model as string } : {}),
-      ...(body.effort !== undefined ? { effort: body.effort as string } : {}),
-      ...(body.mode !== undefined ? { mode: body.mode as 'read-only' | 'acceptEdits' | 'full-access' } : {}),
-    }, members);
-    if (!prep.ok) return this.send(res, prep.status, { error: prep.error });
-    this.send(res, 200, { ok: true, messageId: prep.prepared.messageId, seq: prep.prepared.seq, targets: prep.prepared.targets });
-    // fan-out 域件（D115 批1:群域逻辑外提 groups-fanout,daemon 留 HTTP handler 薄委托）
-    void fanoutGroupSend(this.groupsFanoutIo, prep.prepared).catch((err) => {
-      console.error('[serve] group fanout error:', err);
-    });
   }
 
   /** fan-out 域件 io 面（D115 批1;getter 即时组装——sessions/attachSunxRuntime 皆实例态） */
