@@ -651,12 +651,12 @@ export function sshProxyHelper(platform: NodeJS.Platform, env: NodeJS.ProcessEnv
 }
 
 /** 隔离后端闭集（执行面实际生效的围栏种类；container=当前进程身处容器环境的探测态，非可切换后端） */
-export type IsolationBackend = 'landlock' | 'seatbelt' | 'container' | 'host';
+type IsolationBackend = 'landlock' | 'seatbelt' | 'container' | 'host';
 /** 设置面隔离选项（auto=按平台探测最优可用后端；显式后端仅在对应环境真实可用时生效，否则诚实回落 host） */
-export type IsolationSetting = 'auto' | IsolationBackend;
+type IsolationSetting = 'auto' | IsolationBackend;
 
 /** GET /settings isolation 能力面：按实际操作系统 + 真实探针给出可用后端、当前配置值与生效后端 */
-export interface IsolationCapabilities {
+interface IsolationCapabilities {
   platform: NodeJS.Platform;
   configured: IsolationSetting;
   effective: IsolationBackend;

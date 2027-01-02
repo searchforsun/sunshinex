@@ -46,7 +46,7 @@ export interface SunxTemplateEntry {
   shadowed: boolean;
 }
 
-export type SunxTemplateLang = 'en' | 'zh';
+type SunxTemplateLang = 'en' | 'zh';
 
 /** 程序内置模板（批三,链底分发随 npm 包）：首枚「反向采访建席」——推进采访每步优先用
  *  ask_question（2–5 选项+allowCustom 自由输入），一次只问一个问题 → 大白话复述目标与流程 →

@@ -349,7 +349,7 @@ export function loadProviders(projectRoot: string | null): LoadedProviders {
  *  （密钥内联,无 env 回退——与 resolveProviderApiKey 读档同语义）;OpenAI 兼容
  *  {data:[...]} 计数,他形态如实 unknown——2xx 即连通,计数不是判据;失败是结果不是异常
  *  （网络层/超时文案入 error）。密钥只进请求头,零回显。 */
-export interface ProviderModelsProbeResult {
+interface ProviderModelsProbeResult {
   ok: boolean;
   status?: number;
   count?: number;

@@ -169,7 +169,7 @@ export function stripJsonComments(input: string): string {
 }
 
 /** settings 装载 fail-fast 错误码：畸形 JSON / 根非对象 / version 非 1。 */
-export type SettingsErrorCode = 'parseFailed' | 'rootNotObject' | 'unsupportedVersion';
+type SettingsErrorCode = 'parseFailed' | 'rootNotObject' | 'unsupportedVersion';
 
 /** 错误码 → 词库键单点（显示面按当前语言渲染；en 值即 message 英文规范串）。 */
 const SETTINGS_ERROR_KEYS = {

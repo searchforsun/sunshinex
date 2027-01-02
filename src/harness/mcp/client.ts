@@ -15,7 +15,7 @@ const DEFAULT_CALL_TIMEOUT_MS = 30_000;
 const MCP_UI_MAX_RESOURCE_BYTES = 2 * 1024 * 1024;
 const MCP_UI_RESOURCE_CACHE_CAP = 64;
 
-export interface McpUiResource extends McpUiResourceMeta {
+interface McpUiResource extends McpUiResourceMeta {
   uri: string;
   mimeType: string;
   html: string;

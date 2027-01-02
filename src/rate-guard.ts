@@ -7,7 +7,7 @@
 /** 缺省策略（sunx 群聊与团队消息共用）：窗口 ms 对齐分钟窗；上限 5 条/分——成员互发是协调
  *  不是聊天流，正常多成员结果同步一至数条/分，5 条留足合法突发；连环对话靠接收侧护栏兜底。
  *  sunx 群聊可按群配置上限（见 SunxGroupRecord.peerRateLimitPerMinute），团队消息恒用缺省。 */
-export interface RateLimitPolicy {
+interface RateLimitPolicy {
   readonly windowMs: number;
   /** 0 = 不限流（发送方清除既有窗口计数直接放行） */
   readonly maxPerWindow: number;
