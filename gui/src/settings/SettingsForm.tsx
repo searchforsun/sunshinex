@@ -68,7 +68,7 @@ interface SettingsFieldDef {
 /** 分组卡(设置重构轮):一卡一语义盒——标题+字段行;themeRow/zoomRow=组首渲染
  *  外观/界面放缩行(GUI 本地偏好,非 settings 键)。标题=词库 key(settings.group.*),渲染期
  *  msg() 求值,模块常量只存数据不冻结文案(语言切换即翻) */
-export interface SettingsGroupDef {
+interface SettingsGroupDef {
   readonly title: MessageKey;
   readonly fields: readonly SettingsFieldDef[];
   readonly themeRow?: boolean;

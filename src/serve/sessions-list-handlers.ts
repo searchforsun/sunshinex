@@ -128,7 +128,7 @@ export function liveSessionByJournal(sessions: Map<string, SessionRuntime>): Map
 }
 
 /** 运行中会话本轮开始时刻（journalId → epoch ms；列表行计时锚点） */
-export function runStartedByJournal(sessions: Map<string, SessionRuntime>): Map<string, number> {
+function runStartedByJournal(sessions: Map<string, SessionRuntime>): Map<string, number> {
   const out = new Map<string, number>();
   for (const s of sessions.values()) {
     if (s.liveStatus() !== 'running') continue;
@@ -164,7 +164,7 @@ export function handleSunxSessions(io: SessionHandlerIo, res: http.ServerRespons
 /** 会话待确认标注(主菜单「?」图标数据源):live 会话挂起表非空(approval/ask/
  *  plan-approval 任一未决)=运行中需要用户确认;journal 反查走 byJournal 底座（D89③）。
  *  导出单点：serve/channels/handlers 通道域会话枚举共用（原 handlers 内同构副本已收编） */
-export function awaitingByJournal(sessions: Map<string, SessionRuntime>): Set<string> {
+function awaitingByJournal(sessions: Map<string, SessionRuntime>): Set<string> {
   return new Set(byJournal(sessions, (s) => s.pendingSnapshot().length > 0, () => true).keys());
 }
 

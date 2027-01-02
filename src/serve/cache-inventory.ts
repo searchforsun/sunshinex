@@ -18,7 +18,7 @@ import { listScanDataDirs } from './sessions-list-handlers';
  *   plugins/browser-use/profile/(内置浏览器登录态)、webview 分区 cookie/localStorage。
  */
 
-export interface CacheCategoryDef {
+interface CacheCategoryDef {
   readonly id: string;
   readonly safe: boolean;
   readonly scope: 'global' | 'per-data-dir';
@@ -43,7 +43,7 @@ export interface CacheDirs {
   readonly dataDirs: readonly string[];
 }
 
-export function resolveCacheDirs(): CacheDirs {
+function resolveCacheDirs(): CacheDirs {
   const override = process.env.SUNSHINEX_DATA_DIR;
   const globalRoot = override !== undefined && override !== '' ? path.resolve(override) : userConfigDir();
   const dataDirs = listScanDataDirs().map((d) => d.dataDir); // 扫描域单点（D110 终裁:三域并扫含 channels）
@@ -51,7 +51,7 @@ export function resolveCacheDirs(): CacheDirs {
 }
 
 /** 目录体积(递归;缺席/竞态消失按 0 计,读侧零副作用不建目录) */
-export function dirStats(dir: string): { size: number; files: number } {
+function dirStats(dir: string): { size: number; files: number } {
   let size = 0;
   let files = 0;
   const walk = (d: string): void => {
@@ -86,7 +86,7 @@ export function categoryDirs(id: string, dirs: CacheDirs = resolveCacheDirs()): 
   return roots.map((r) => path.join(r, ...def.segments));
 }
 
-export interface CacheCategoryStatus {
+interface CacheCategoryStatus {
   id: string;
   safe: boolean;
   size: number;
@@ -107,7 +107,7 @@ export function cacheStatus(dirs: CacheDirs = resolveCacheDirs()): { total: numb
   return { total: categories.reduce((a, c) => a + c.size, 0), categories };
 }
 
-export interface CacheClearResult {
+interface CacheClearResult {
   cleared: Array<{ id: string; freed: number }>;
   failed: Array<{ id: string; error: string }>;
 }

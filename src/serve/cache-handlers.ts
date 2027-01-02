@@ -6,7 +6,7 @@ import type * as http from 'node:http';
  * 测试可换 tmp 桩;daemon 回执恒英文(§15),双语标签由 GUI 按 id 映射。
  */
 
-export interface CacheRetentionInfo {
+interface CacheRetentionInfo {
   days: number;
   lastRunAt: number | null;
   lastPurged: number;

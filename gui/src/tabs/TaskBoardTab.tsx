@@ -27,7 +27,7 @@ export interface BoardTeamRef {
 }
 
 /** 存活成员（快照 team 段；teamId 用于按队过滤；createdAt=名册创建时刻） */
-export interface TeamMemberRef {
+interface TeamMemberRef {
   readonly name: string;
   readonly busy: boolean;
   readonly teamId?: string;

@@ -61,7 +61,7 @@ export function applyTeamNameEvent(teams: readonly BoardTeamRef[], e: SessionEve
   return teams as BoardTeamRef[];
 }
 
-export type TeamMemberRef = { name: string; busy: boolean; teamId?: string; createdAt?: number; externalAgent?: string };
+type TeamMemberRef = { name: string; busy: boolean; teamId?: string; createdAt?: number; externalAgent?: string };
 
 /** 后台任务账本行(与 connection SessionTaskRow 对齐;live 事件无 outputTail,保留既有尾) */
 export type BgTaskRow = {

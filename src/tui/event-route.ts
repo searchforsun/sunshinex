@@ -137,7 +137,7 @@ export function routeSessionEvent(ctrl: SessionController, e: SessionEvent): voi
 }
 
 /** done/error 后刷新账本 runs（缓存命中率已升格会话累计口径，随 usage 事件增量更新） */
-export function refreshMetricsOn(ctrl: SessionController): void {
+function refreshMetricsOn(ctrl: SessionController): void {
   ctrl.state = {
     ...ctrl.state,
     metrics: { ...ctrl.state.metrics, runs: ctrl.runtime.harness.ledger.summary().runs },

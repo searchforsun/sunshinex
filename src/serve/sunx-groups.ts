@@ -203,7 +203,7 @@ export function roomPath(groupId: string): string {
 
 type SunxRoomKind = 'human' | 'peer' | 'command';
 export interface SunxRoomTarget { id: string; name: string }
-export interface SunxRoomDelivery { to: string; name: string; ok: boolean; queued?: boolean; error?: string }
+interface SunxRoomDelivery { to: string; name: string; ok: boolean; queued?: boolean; error?: string }
 interface SunxReplyPreview { from: SunxPeerRef; text: string }
 
 export interface SunxRoomMessage {
@@ -694,7 +694,7 @@ export function isGroupControlCommand(cmd: string): boolean {
 }
 
 /** 破坏四件：只允许恰好 1 个显式成员（@all/多目标禁止发出） */
-export const GROUP_COMMAND_SINGLE_ONLY: ReadonlySet<string> = new Set(['/delete', '/skills-rm', '/memory-rm', '/memory-gc']);
+const GROUP_COMMAND_SINGLE_ONLY: ReadonlySet<string> = new Set(['/delete', '/skills-rm', '/memory-rm', '/memory-gc']);
 
 interface GroupSendInput {
   text: string;

@@ -39,7 +39,7 @@ export function isUserAbort(code?: string, message?: string): boolean {
 /** TaskBoard 协调器:创建/依赖/指派/停止 + 事件发射 + event sourcing + 批量并行派发。
  *  任务只经 teammate 认领/指派执行(与临时 fork 解耦;外置 agent 经外置成员走统一 runner)。
  *  派发 pending→running;回写 running→success|failed|cancelled。init 只恢复不 kick。 */
-export interface TaskBoardDeps {
+interface TaskBoardDeps {
   store: TeamStoreBackend;
   registry: TaskRegistry;
   onEvent?: (e: SessionEvent) => void;

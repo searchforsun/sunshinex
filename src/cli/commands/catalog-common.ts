@@ -3,8 +3,7 @@
  * - resolveTarget：--scope/--root/--json 三旗标扫描（plugins enable / settings / providers 同用）；
  * - 各命令族旗标词汇表（MCP_FLAG_KEYS / AGENTS_FLAG_KEYS / SKILLS_FLAG_KEYS / SETTINGS_FLAG_KEYS）+
  *   backfillFlags 回填单点（cli/index dispatch 把 parseArgs 拆装结果还原为原始 token）；
- * - runCatalogWrite：CatalogWriteError → stderr + exit 1 的 T15 错误语义映射单点（mcp 上收共享）；
- * - entryArg：条目名守卫单点（缺参/形如旗标 → undefined，调用方 usage + exit 1）。
+ * - runCatalogWrite：CatalogWriteError → stderr + exit 1 的 T15 错误语义映射单点（mcp 上收共享）。
  * resolveTarget 两形态沿 plugins.parseRootFlag 惯例（`--flag v` / `--flag=v`）：
  * - `--scope=global` → { scope: 'global', root: null }（全局面——list 消费 root=null 的合并视图后按
  *   作用域过滤，写面落 global scope，即 ~/.sunshinex/ 下的 catalog 文件）
@@ -174,11 +173,4 @@ export function runCatalogWrite(fn: () => void, json = false): number {
     }
     throw e;
   }
-}
-
-/** 条目名守卫单点（Task 18 自 mcp.ts 上收共享）：缺参/形如旗标 → undefined（调用方 usage + exit 1；
- *  e2e 用例口径——usage 错误零盘上副作用） */
-export function entryArg(args: string[]): string | undefined {
-  const name = args[0];
-  return name === undefined || name.startsWith('--') ? undefined : name;
 }

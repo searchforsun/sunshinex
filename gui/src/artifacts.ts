@@ -3,7 +3,7 @@
  *  类目词走词库键查表(P4b 批12):扩展名 → artifacts.kind.*(Image 复用 provider.capability.image) */
 import { msg, type MessageKey } from './i18n';
 
-export type ArtifactSource = 'write' | 'edit' | 'bash' | 'tool';
+type ArtifactSource = 'write' | 'edit' | 'bash' | 'tool';
 
 export type Artifact =
   | { kind: 'file'; path: string; source: ArtifactSource; callId?: string; title?: string; desc?: string }

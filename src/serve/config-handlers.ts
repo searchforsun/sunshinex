@@ -771,7 +771,7 @@ export function handlePluginsGet(io: ConfigHandlerIo, req: http.IncomingMessage,
  *  注释档 409 引流 raw → BOM 剥除解析（畸形 409）→ 根非对象 409 → version≠1 409；通过=返回既有根对象
  *  （新档补 version:1）。fail 分支由消费方 send——status/error/hint 即原三处逐字面，daemon.test 各 409
  *  钉零漂移；业务面（定位 404/键手术/原子写）留在各 handler。 */
-export type StrictSettingsRoot =
+type StrictSettingsRoot =
   | { ok: true; root: Record<string, unknown> }
   | { ok: false; status: 409; error: string; hint?: string };
 

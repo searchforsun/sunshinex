@@ -177,7 +177,7 @@ const hostStdioExtra = (cfg: McpServerConfig): { stderr: 'pipe'; cwd?: string } 
  *  `MCP server connection failed (name): 原因`（宿主面 catch 包 CodedToolError 同码同文案，探测面直接用）。
  *  cfg.headers 随 http/sse 请求透传（requestInit.headers——Bearer 鉴权面，gitnexus
  *  风格 `{url, headers}` 主流形态）；SDK 对 SSE 的 GET 流同样吃 requestInit 头 */
-export function buildMcpTransport(
+function buildMcpTransport(
   cfg: McpServerConfig,
   opts: {
     /** stdio 子进程环境（宿主 mergedChildEnv 整份继承 / probe 探测面隔离最小环境） */

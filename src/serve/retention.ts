@@ -23,7 +23,7 @@ export function resolveRetentionDays(raw: string | undefined): number {
 }
 
 /** 过期判定的最小行集(listSessions 行的子集,纯件测试零落盘) */
-export interface ArchivedRowLite {
+interface ArchivedRowLite {
   id: string;
   archived?: boolean;
   archivedAt?: number;
@@ -39,7 +39,7 @@ export function selectExpiredArchived(rows: readonly ArchivedRowLite[], now: num
     .map((r) => r.id);
 }
 
-export interface SweepResult {
+interface SweepResult {
   ranAt: number;
   days: number;
   scanned: number;
@@ -47,7 +47,7 @@ export interface SweepResult {
   failed: number;
 }
 
-export interface SweepDeps {
+interface SweepDeps {
   now?: () => number;
   days?: number;
   /** 在座谓词:daemon 注入 runtime 表反查(attachedJournalId 命中即跳过);缺省恒 false */
@@ -86,12 +86,12 @@ export function sweepArchivedExpired(deps: SweepDeps = {}): SweepResult {
 }
 
 /** state 文件落位(schedules.json 同口径:SUNSHINEX_DATA_DIR 开发/测试重定向,生产=userConfigDir) */
-export function retentionStateFile(): string {
+function retentionStateFile(): string {
   const override = process.env.SUNSHINEX_DATA_DIR;
   return path.join(override !== undefined && override !== '' ? path.resolve(override) : userConfigDir(), 'retention-state.json');
 }
 
-export interface RetentionState {
+interface RetentionState {
   lastRunAt?: number;
   lastScanned?: number;
   lastPurgedCount?: number;
@@ -122,7 +122,7 @@ const SWEEP_INTERVAL_MS = 24 * 60 * 60_000;
 const OVERDUE_MS = 24 * 60 * 60_000;
 const PURGED_LIST_CAP = 50;
 
-export interface SweeperDeps extends SweepDeps {
+interface SweeperDeps extends SweepDeps {
   setTimeoutImpl?: (fn: () => void, ms: number) => unknown;
   clearTimeoutImpl?: (h: unknown) => void;
   stateFile?: string;

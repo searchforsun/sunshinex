@@ -248,7 +248,7 @@ export function parseTeamFrontmatterInput(raw: unknown): TeamFrontmatterInput {
 
 /** 设置项默认实际值（source=default 时的展示/生效真实值；路径取当前运行环境绝对路径）。
  *  null = 无固定默认值（空白语义项由控制面展示「跟随主对话/主模型」等语义）。 */
-export function defaultSettingValue(key: string, env: NodeJS.ProcessEnv = process.env, root?: string): string | null {
+function defaultSettingValue(key: string, env: NodeJS.ProcessEnv = process.env, root?: string): string | null {
   switch (key) {
     case 'language':
       return 'en';

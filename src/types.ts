@@ -469,10 +469,10 @@ export interface SessionEvent {
 
 /** 目标运行态（2026-12-26 目标模式，GUI 目标页签/顶栏/侧栏共用）：一次 /goal 目标从开始到结束的记录；
  *  每次 /goal 新建一条（一目标一卡），调整目标=结束旧目标并开新目标；暂停后可继续同一记录。 */
-export type GoalStatus = 'running' | 'done' | 'failed' | 'paused' | 'ended';
+type GoalStatus = 'running' | 'done' | 'failed' | 'paused' | 'ended';
 /** 单轮迭代态：running=执行中 / verifying=验收中 / passed=验收通过 / failed=验收未通过待修正 / impossible=判定不可满足 / paused=暂停中断 */
-export type GoalIterationStatus = 'running' | 'verifying' | 'passed' | 'failed' | 'impossible' | 'paused';
-export interface GoalCriterionResult {
+type GoalIterationStatus = 'running' | 'verifying' | 'passed' | 'failed' | 'impossible' | 'paused';
+interface GoalCriterionResult {
   desc: string;
   passed: boolean;
   evidence?: string;
@@ -559,7 +559,7 @@ export interface TurnFileChange {
 }
 
 /** 产物来源：write/edit=工具面写盘声明；bash=收尾差集/mtime 网兜底；tool=模型 report_artifacts 显式声明 */
-export type ArtifactSource = 'write' | 'edit' | 'bash' | 'tool';
+type ArtifactSource = 'write' | 'edit' | 'bash' | 'tool';
 
 /** 产物 kind 三类判别联合（文件锚定狭隘——网址/启动命令/入口
  *  类产物非文件可表达）：file=项目内文件(自动三网只产此类且限白名单;声明面不限白名单);

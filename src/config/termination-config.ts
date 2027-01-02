@@ -153,7 +153,7 @@ export const WAKE_MAX_CHAIN_DEFAULT = 10;
  *  SUNSHINEX_EXTERNAL_CONCURRENT 正整数生效，未设/空串/非数字/≤0 归缺省（软旋钮口径同
  *  modelTimeoutMsEnv——误配不炸装配，并发帽有保守缺省可兜）；消费点 ExternalAgentRunner
  *  构造缺省（src/harness/external-agents/runner.ts） */
-export const EXTERNAL_CONCURRENT_DEFAULT = 10;
+const EXTERNAL_CONCURRENT_DEFAULT = 10;
 
 export function externalConcurrentEnv(env: NodeJS.ProcessEnv = currentSettingsEnv()): number {
   const raw = env.SUNSHINEX_EXTERNAL_CONCURRENT;
@@ -167,9 +167,9 @@ export function externalConcurrentEnv(env: NodeJS.ProcessEnv = currentSettingsEn
 export const EXTERNAL_AGENT_DEFAULT_DEADLINE_MS = 30 * 60_000;
 
 /** 外部会话帽/空闲 TTL/取消宽限（external-acp spec §6.5）：正整数生效，非法归缺省（同 externalConcurrentEnv 软旋钮口径） */
-export const EXTERNAL_SESSION_CAP_DEFAULT = 12;
-export const EXTERNAL_SESSION_TTL_MS_DEFAULT = 30 * 60_000;
-export const EXTERNAL_CANCEL_GRACE_MS_DEFAULT = 5000;
+const EXTERNAL_SESSION_CAP_DEFAULT = 12;
+const EXTERNAL_SESSION_TTL_MS_DEFAULT = 30 * 60_000;
+const EXTERNAL_CANCEL_GRACE_MS_DEFAULT = 5000;
 
 function positiveIntFromEnv(env: NodeJS.ProcessEnv, key: string, fallback: number): number {
   const raw = env[key];
@@ -193,7 +193,7 @@ export function externalCancelGraceMsEnv(env: NodeJS.ProcessEnv = currentSetting
 /** 外置智能体安装态探测超时（external-agent-probe；cli 版本行与 acp initialize 握手竞速共用）：
  *  SUNSHINEX_EXTERNAL_PROBE_TIMEOUT_MS 正整数生效，未设/空/非法归缺省 15s（软旋钮口径同
  *  externalConcurrentEnv——CLI/npx 冷启动实测 >5s，5s 会误报超时） */
-export const EXTERNAL_PROBE_TIMEOUT_MS_DEFAULT = 15_000;
+const EXTERNAL_PROBE_TIMEOUT_MS_DEFAULT = 15_000;
 
 export function externalProbeTimeoutMsEnv(env: NodeJS.ProcessEnv = currentSettingsEnv()): number {
   return positiveIntFromEnv(env, 'SUNSHINEX_EXTERNAL_PROBE_TIMEOUT_MS', EXTERNAL_PROBE_TIMEOUT_MS_DEFAULT);
@@ -228,14 +228,14 @@ export function optionalTimeoutMs(raw: unknown): { ok: true; value?: number } | 
 }
 
 /** teammate 单任务墙钟缺省（30min；SUNSHINEX_TEAMMATE_TASK_TIMEOUT_MS 正整数覆盖（软旋钮）） */
-export const TEAMMATE_TASK_TIMEOUT_MS_DEFAULT = 30 * 60_000;
+const TEAMMATE_TASK_TIMEOUT_MS_DEFAULT = 30 * 60_000;
 
 export function teammateTaskTimeoutMsEnv(env: NodeJS.ProcessEnv = currentSettingsEnv()): number {
   return positiveIntFromEnv(env, 'SUNSHINEX_TEAMMATE_TASK_TIMEOUT_MS', TEAMMATE_TASK_TIMEOUT_MS_DEFAULT);
 }
 
 /** ACP Registry 清单取数超时缺省（5s；SUNSHINEX_EXTERNAL_REGISTRY_FETCH_TIMEOUT_MS 正整数覆盖（软旋钮）） */
-export const EXTERNAL_REGISTRY_FETCH_TIMEOUT_MS_DEFAULT = 5_000;
+const EXTERNAL_REGISTRY_FETCH_TIMEOUT_MS_DEFAULT = 5_000;
 
 export function externalRegistryFetchTimeoutMsEnv(env: NodeJS.ProcessEnv = currentSettingsEnv()): number {
   return positiveIntFromEnv(env, 'SUNSHINEX_EXTERNAL_REGISTRY_FETCH_TIMEOUT_MS', EXTERNAL_REGISTRY_FETCH_TIMEOUT_MS_DEFAULT);

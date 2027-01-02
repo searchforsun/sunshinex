@@ -12,7 +12,7 @@ import type { Readable } from 'node:stream';
  *  后台管，公网主机名恒定），否则走快速隧道（trycloudflare 随机域名，stderr 扫 URL）。
  *  配置与开关解耦：保存配置默认 customEnabled=false，修改配置不翻转开关；启停一律由开关发起并
  *  经上层刷新链接（enable respawn）生效 */
-export interface ExposeState { enabled: boolean; token: string; url?: string; customHost?: string; customToken?: string; customEnabled?: boolean }
+interface ExposeState { enabled: boolean; token: string; url?: string; customHost?: string; customToken?: string; customEnabled?: boolean }
 export const EXPOSE_COOKIE = 'sx_expose';
 const STATE_FILE = 'expose-state.json';
 
@@ -110,7 +110,7 @@ export function mintConsumerId(): string {
 // Task 2: ExposeManager——cloudflared 子进程生命周期（quick tunnel）
 // ====================================================================
 
-export type ExposeStatus = 'off' | 'starting' | 'running' | 'failed';
+type ExposeStatus = 'off' | 'starting' | 'running' | 'failed';
 export interface ExposeSnapshot { status: ExposeStatus; url?: string; error?: string; customHost?: string; customEnabled?: boolean }
 
 /** 命名隧道注册就绪横幅（dashboard remotely-managed 模式）：cloudflared 连上 edge 并注册第一条
@@ -119,7 +119,7 @@ export interface ExposeSnapshot { status: ExposeStatus; url?: string; error?: st
 const NAMED_READY_RE = /Registered tunnel connection/;
 
 /** node ChildProcess 的结构子集——便于测试注入 fake（EventEmitter 形态即可） */
-export interface ChildProcessLike {
+interface ChildProcessLike {
   stdout: Readable | null;
   stderr: Readable | null;
   kill(): boolean;

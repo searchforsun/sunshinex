@@ -348,7 +348,7 @@ export interface SunxRoomPeerRef {
 }
 
 export interface SunxRoomTarget { id: string; name: string }
-export interface SunxRoomDelivery { to: string; name: string; ok: boolean; queued?: boolean; error?: string }
+interface SunxRoomDelivery { to: string; name: string; ok: boolean; queued?: boolean; error?: string }
 interface SunxRoomReplyPreview { from: SunxRoomPeerRef; text: string }
 
 export interface SunxRoomMessage {
@@ -1242,7 +1242,7 @@ export type ScheduleRunTrigger = 'schedule' | 'catch-up' | 'manual';
 export type ScheduleTargetKind = 'project' | 'sunx' | 'channel';
 
 /** 目标选择字段（job/draft 共用；executor 只认 id，label 为展示快照） */
-export interface ScheduleTargetFields {
+interface ScheduleTargetFields {
   target?: ScheduleTargetKind;
   targetLabel?: string;
   targetJournalId?: string;
@@ -1432,14 +1432,14 @@ export type { SurfaceCallResult };
 
 // ---------- 存储面（缓存清理；字段形与 daemon /cache 应答同形；不引服务端类型） ----------
 
-export interface CacheCategoryStatus {
+interface CacheCategoryStatus {
   id: string;
   safe: boolean;
   size: number;
   files: number;
 }
 
-export interface CacheRetentionInfo {
+interface CacheRetentionInfo {
   days: number;
   lastRunAt: number | null;
   lastPurged: number;

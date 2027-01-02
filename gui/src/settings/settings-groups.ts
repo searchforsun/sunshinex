@@ -6,7 +6,7 @@
  */
 import type { MessageKey } from '../i18n';
 
-export interface SettingsGroupDef {
+interface SettingsGroupDef {
   readonly group: MessageKey | '';
   readonly advanced?: boolean;
   readonly items: ReadonlyArray<{ readonly id: string; readonly title: MessageKey }>;

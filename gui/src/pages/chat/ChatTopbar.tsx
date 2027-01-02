@@ -32,7 +32,7 @@ import { openCreateInChat } from '../../settings/create-in-chat-bus';
  *  G14.213 原子化:①侧栏展开不再隐藏(挂载点去掉 collapsed 门);②幽灵钮化——无底色。
  *  G14.2xx 用户裁定:常显;三钮图标统一灰色转圈(对号读作「已完成数」与计数语义相反,
  *  todoActive 本就是 in_progress+pending 之和) */
-export type DynBlockKind = 'todo' | 'plan' | 'task' | 'bgcmd' | 'bgagent';
+type DynBlockKind = 'todo' | 'plan' | 'task' | 'bgcmd' | 'bgagent';
 interface DynBlock {
   kind: DynBlockKind;
   count: number;

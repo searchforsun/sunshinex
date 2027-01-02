@@ -95,7 +95,7 @@ function inputPlaceholder(status: TuiState['status'], planArmed = false): string
 }
 
 /** 审批选择器选项（与 approvalKeyToDecision 同序：Approve once / Allow for session / Deny；msg 调用时求值防语言装配冻结） */
-export function approvalSelectorOptions(): { label: string; description?: string }[] {
+function approvalSelectorOptions(): { label: string; description?: string }[] {
   return [
     { label: msg('tui.approval.option.approveOnce'), description: msg('tui.approval.option.approveOnceHint') },
     { label: msg('tui.approval.option.allowSession'), description: msg('tui.approval.option.allowSessionHint') },

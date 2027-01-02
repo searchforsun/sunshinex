@@ -21,7 +21,7 @@ export interface GroupsFanoutIo {
 }
 
 /** 群选择透传到目标：模型/强度/权限在投递前逐个 set；失败=该目标失败。 */
-export async function applyGroupSettings(io: GroupsFanoutIo, prepared: GroupSendPrepared, target: SunxRoomTarget): Promise<string | undefined> {
+async function applyGroupSettings(io: GroupsFanoutIo, prepared: GroupSendPrepared, target: SunxRoomTarget): Promise<string | undefined> {
   if (prepared.model === undefined && prepared.mode === undefined && prepared.effort === undefined) return undefined;
   let rt = io.runtimeByJournal(target.id);
   if (rt === undefined && io.attachSunxRuntime(target.id, { activate: false }).ok) rt = io.runtimeByJournal(target.id);

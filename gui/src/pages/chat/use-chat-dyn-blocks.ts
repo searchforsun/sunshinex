@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChatEntry } from '../../chat-reducer';
 import type { ChatProps } from './chat-types';
 
-export type DynBlockKind = 'todo' | 'plan' | 'task' | 'bgcmd' | 'bgagent';
+type DynBlockKind = 'todo' | 'plan' | 'task' | 'bgcmd' | 'bgagent';
 
 /** 末个谓词命中条目(倒序 for 单点,4B-1:取代 [...entries].reverse().find 的 O(N) 全列拷贝) */
 function lastBy<T extends ChatEntry>(entries: readonly ChatEntry[], pred: (e: ChatEntry) => boolean): T | undefined {

@@ -664,7 +664,7 @@ interface IsolationCapabilities {
 }
 
 /** 隔离设置值归一：闭集外值（含脏值/旧配置）一律按 auto（平台探测）处理 */
-export function parseIsolationSetting(raw: string | undefined): IsolationSetting {
+function parseIsolationSetting(raw: string | undefined): IsolationSetting {
   return raw === 'landlock' || raw === 'seatbelt' || raw === 'container' || raw === 'host' ? raw : 'auto';
 }
 

@@ -11,7 +11,7 @@ export type RunTrigger = 'schedule' | 'catch-up' | 'manual';
 export type ScheduleTargetKind = 'project' | 'sunx' | 'channel';
 
 /** 目标选择字段（job/draft 共用；执行只认 id，label 是展示快照） */
-export interface ScheduleTargetFields {
+interface ScheduleTargetFields {
   target?: ScheduleTargetKind;
   /** 显示名快照：项目=工作区名 / SUNX=群组名·会话名 / 通道=应用·聊天名（卡片/记录展示，执行不依赖） */
   targetLabel?: string;
