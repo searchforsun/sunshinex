@@ -5,7 +5,7 @@
  * 换模型与换档位同口径（CLAUDE.md §11）：用户级会话参数、整场恒定（对后续任务生效）、
  * 不进提示词、系统侧零自动切换——用户显式触发的跨模型重算事件。
  */
-import { ModelAdapter, OpenAIAdapter, UsageHooks, LLMConfig } from './adapter';
+import { ModelAdapter, UsageHooks, LLMConfig, createModelAdapter } from './adapter';
 import type { ChatRequest, ChatResult, ReasoningEffort } from '../types';
 import type { ModelChoice } from '../config/providers';
 import { modelTimeoutMsEnv } from '../config/termination-config';
@@ -44,6 +44,8 @@ export function choiceAdapterConfig(
     ...(choice.reasoningEffort !== undefined ? { reasoningEffort: choice.reasoningEffort } : defs.reasoningEffort !== undefined ? { reasoningEffort: defs.reasoningEffort } : {}),
     ...(choice.supportsImages !== undefined ? { supportsImages: choice.supportsImages } : {}),
     ...(choice.params !== undefined ? { params: choice.params } : {}),
+    ...(choice.protocol !== undefined ? { protocol: choice.protocol } : {}),
+    ...(choice.maxOutputTokens !== undefined ? { maxOutputTokens: choice.maxOutputTokens } : {}),
   };
 }
 
@@ -52,7 +54,7 @@ export class ModelSwitcher implements ModelAdapter {
   private readonly def: ModelAdapter;
   private readonly choiceAdapters = new Map<string, ModelAdapter>();
   private selectedId?: string;
-  /** G14.92 能力位声明：切换器恒具备 chat 面（内芯均为 OpenAI 协议适配器）——未声明时
+  /** G14.92 能力位声明：切换器恒具备 chat 面——内芯均为真实协议适配器（capabilities.chat 底座统一置位），未声明时
    *  isModelSummarizer 判假，memory/learned 提炼管线在 daemon 下被整体跳过（提炼从未发生） */
   readonly capabilities: { chat?: boolean } = { chat: true };
 
@@ -62,13 +64,14 @@ export class ModelSwitcher implements ModelAdapter {
     for (const c of opts.choices) this.choiceAdapters.set(c.id, this.buildAdapter(c));
   }
 
-  /** 源条目 → OpenAI 协议适配器（cfg 经 choiceAdapterConfig 纯函数：密钥/窗口/两级 effort/超时旋钮单点）。
+  /** 源条目 → wire 协议适配器（cfg 经 choiceAdapterConfig 纯函数：密钥/窗口/两级 effort/超时旋钮/协议单点；
+   *  协议缺省 openai——既有配置零迁移，protocol 在场经 createModelAdapter 出对应协议内芯）。
    *  protected 工厂：测试子类可注入假内芯钉「换内芯即生效」的转发语义，生产面零额外 API。
    *  超时旋钮装配期解析（构造随各源内芯逐个 build，env 运行期不变——与 buildModel/buildTierRouterFromChoices 同口径：
    *  未设不落字段回适配器内建 600s） */
   protected buildAdapter(choice: ModelChoice): ModelAdapter {
     const timeoutMs = modelTimeoutMsEnv();
-    return new OpenAIAdapter(choiceAdapterConfig(choice, { ...this.defs, ...(timeoutMs !== undefined ? { timeoutMs } : {}) }));
+    return createModelAdapter(choiceAdapterConfig(choice, { ...this.defs, ...(timeoutMs !== undefined ? { timeoutMs } : {}) }));
   }
 
   /** 当前生效内芯（选择在场取对应适配器；未选/失配回缺省主适配器） */

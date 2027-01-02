@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { parseProvidersSpec, loadProviders, loadProvidersFull, resolveProviderApiKey } from './providers';
+import { parseProvidersSpec, loadProviders, loadProvidersFull, resolveProviderApiKey, probeProviderModels } from './providers';
 import { parseSettingsFile, flattenSettings } from './settings';
 import { loadProjectSettings } from './settings';
 
@@ -290,4 +290,48 @@ test('每模型自定义请求参数：models[].params 原样进 choices 与 ent
   assert.equal(r.warnings.length, 2, '保留键与坏值各一条告警');
   assert.ok(r.warnings[0]!.includes('params.model 是协议字段'));
   assert.ok(r.warnings[1]!.includes('params.bad'));
+});
+
+test('providers protocol: 源级缺省 + 模型级覆盖两级展开进 choices；非法值告警忽略', () => {
+  const raw = [
+    { name: 'ant', baseUrl: 'https://api.anthropic.com', apiKey: 'k', protocol: 'anthropic', models: [{ model: 'claude-x' }, { model: 'claude-y', protocol: 'openai' }] },
+    { name: 'bad', baseUrl: 'https://x', protocol: 'vertex', models: [{ model: 'm' }] },
+    { name: 'om', baseUrl: 'https://o', models: [{ model: 'm' }] },
+  ];
+  const { choices, warnings } = parseProvidersSpec(raw, 't');
+  const ant = choices.filter((c) => c.provider === 'ant');
+  assert.equal(ant[0].protocol, 'anthropic');
+  assert.equal(ant[1].protocol, 'openai');
+  assert.equal(choices.find((c) => c.provider === 'bad')?.protocol, undefined);
+  assert.equal(choices.find((c) => c.provider === 'om')?.protocol, undefined);
+  assert.ok(warnings.some((w) => w.includes('bad') && w.includes('protocol')));
+});
+
+test('providers maxOutputTokens: 条目值贯穿 choices（现款仅 models 面）', () => {
+  const raw = [{ name: 'p', baseUrl: 'https://x', models: [{ model: 'm', maxOutputTokens: 8192 }] }];
+  const { choices } = parseProvidersSpec(raw, 't');
+  assert.equal(choices[0].maxOutputTokens, 8192);
+});
+
+test('probeProviderModels: 三协议各自端点与鉴权头（fetch stub）', async () => {
+  const calls: Array<{ url: string; headers: Record<string, string> }> = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
+    calls.push({ url: String(url), headers: (init?.headers ?? {}) as Record<string, string> });
+    return new Response(JSON.stringify({ data: [{ id: 'a' }, { id: 'b' }] }), { status: 200 });
+  }) as typeof fetch;
+  try {
+    const openai = await probeProviderModels({ baseUrl: 'https://o', apiKey: 'k1' }, 100);
+    assert.deepEqual([calls[0].url, calls[0].headers.authorization, openai.count], ['https://o/models', 'Bearer k1', 2]);
+    const anthropic = await probeProviderModels({ baseUrl: 'https://a', apiKey: 'k2', protocol: 'anthropic' }, 100);
+    assert.equal(calls[1].url, 'https://a/v1/models');
+    assert.deepEqual(calls[1].headers, { 'x-api-key': 'k2', 'anthropic-version': '2023-06-01' });
+    assert.equal(anthropic.count, 2);
+    const google = await probeProviderModels({ baseUrl: 'https://g', apiKey: 'k3', protocol: 'google' }, 100);
+    assert.equal(calls[2].url, 'https://g/v1beta/models');
+    assert.deepEqual(calls[2].headers, { 'x-goog-api-key': 'k3' });
+    assert.equal(google.count, undefined);
+  } finally {
+    globalThis.fetch = original;
+  }
 });

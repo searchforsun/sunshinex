@@ -192,3 +192,23 @@ test('adapterFor：按 id 暴露已构建 choice 适配器（未知/空=undefine
   assert.equal(sw.adapterFor('nope/nope'), undefined);
   assert.equal(sw.adapterFor(undefined), undefined);
 });
+
+test('choiceAdapterConfig：protocol/maxOutputTokens 透传进 cfg（缺省零字段不落键）', () => {
+  const base = { id: 'x/m', provider: 'x', model: 'm', baseUrl: 'https://x/v1', } as const;
+  assert.deepEqual(
+    choiceAdapterConfig({ ...base, protocol: 'anthropic', maxOutputTokens: 8192 }, {}),
+    { provider: 'openai', baseURL: 'https://x/v1', apiKey: '', model: 'm', protocol: 'anthropic', maxOutputTokens: 8192 },
+    'protocol 与 maxOutputTokens 原样透传',
+  );
+  const bare = choiceAdapterConfig({ ...base }, {});
+  assert.equal('protocol' in bare, false, '缺省零漂移：不落 protocol 键');
+  assert.equal('maxOutputTokens' in bare, false, '缺省零漂移：不落 maxOutputTokens 键');
+});
+
+test('buildAdapter 协议感知：anthropic choice 产 anthropic 内芯；缺省 openai 零漂移', () => {
+  const anthropicChoice: ModelChoice = { id: 'ant/claude-x', provider: 'ant', model: 'claude-x', baseUrl: 'https://api.anthropic.com', protocol: 'anthropic' };
+  const openaiChoice: ModelChoice = { id: 'o/gpt', provider: 'o', model: 'gpt', baseUrl: 'https://o/v1', };
+  const sw = new ModelSwitcher({ choices: [anthropicChoice, openaiChoice], default: new StubAdapter() });
+  assert.equal(sw.adapterFor('ant/claude-x')?.provider, 'anthropic', 'protocol 在场 → createModelAdapter 出对应协议内芯');
+  assert.equal(sw.adapterFor('o/gpt')?.provider, 'openai', '未声明 protocol 回 openai 薄壳');
+});

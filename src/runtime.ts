@@ -7,7 +7,7 @@ import { modelTimeoutMsEnv } from './config/termination-config';
 import { LoopDeps } from './loop/engine';
 import type { TaskBoard } from './taskboard/board';
 import type { AgentTeamRegistry } from './taskboard/team-registry';
-import { ModelAdapter, ModelRouter, OpenAIAdapter, parseEffort, ScriptedAdapter, StubAdapter } from './model/adapter';
+import { ModelAdapter, ModelRouter, OpenAIAdapter, parseEffort, ScriptedAdapter, StubAdapter, createModelAdapter } from './model/adapter';
 import { choiceAdapterConfig } from './model/catalog';
 import type { ModelChoice } from './config/providers';
 import { listProviders } from './catalog/providers';
@@ -54,10 +54,10 @@ export function buildTierRouterFromChoices(choices: readonly ModelChoice[], flag
   const defs = { ...(timeoutMs !== undefined ? { timeoutMs } : {}), ...resolveEffortConfig(flags) };
   for (const tier of ['small', 'medium', 'large'] as const) {
     const hit = choices.find((c) => c.tier === tier);
-    if (hit) router.bind(tier, new OpenAIAdapter(choiceAdapterConfig(hit, defs)));
+    if (hit) router.bind(tier, createModelAdapter(choiceAdapterConfig(hit, defs)));
   }
   const first = choices[0]!;
-  return router.bindDefault(new OpenAIAdapter(choiceAdapterConfig(first, defs)));
+  return router.bindDefault(createModelAdapter(choiceAdapterConfig(first, defs)));
 }
 
 /** 统一装配根（composition root）：CLI/TUI/GUI 三面共用的唯一运行时装配点；root 为项目目录 */

@@ -11,7 +11,7 @@ import { parseSettingsFile, loadProjectSettings, loadGlobalSettings } from './se
 import { EFFORT_ORDER, parseEffort } from './effort';
 import { sanitizeRequestParams } from './request-params';
 import type { RequestParams } from './request-params';
-import type { ModelTier, ReasoningEffort } from '../types';
+import type { ModelTier, Protocol, ReasoningEffort } from '../types';
 
 /** 单个可选模型（源 × 模型展开条目）：id = `<name>/<model>`，是 /model 选择卡与 journal modelId 的稳定标识 */
 export interface ModelChoice {
@@ -27,12 +27,17 @@ export interface ModelChoice {
   /** 该模型最大上下文 tokens（models 条目对象形态 contextWindow > 源级 contextWindow 缺省；
    *  undefined = 回退全局 SUNSHINEX_CONTEXT_WINDOW / 内置 200k） */
   contextWindow?: number;
+  /** 该模型单轮最大输出 tokens（models 条目对象形态声明，无源级缺省；undefined = 协议缺省——
+   *  anthropic 必填 max_tokens 走 profile 内缺省 16384，google generationConfig.maxOutputTokens 同） */
+  maxOutputTokens?: number;
   /** 该模型缺省思考强度（同两级优先级；undefined = 回退全局 reasoningEffort 键 / 端点缺省）。
    *  会话内 /model-effort 覆盖仍最高（请求级参数压适配器缺省） */
   reasoningEffort?: ReasoningEffort;
   /** 该模型是否支持图片输入（models 条目对象形态 supportsImages > 源级 supportsImages 缺省；
    *  undefined = 未声明按支持处理——乐观缺省，未声明端点由服务端自然报错） */
   supportsImages?: boolean;
+  /** 该模型 wire 协议闭集（models 条目对象形态 protocol > 源级 protocol 缺省；缺省 openai——既有配置零迁移） */
+  protocol?: Protocol;
   /** 该模型档位标注（models 条目对象形态声明，无源级缺省；
    *  undefined = 未标注，档位路由按缺省处理——§15 档位路由消费面） */
   tier?: ModelTier;
@@ -84,7 +89,9 @@ export interface ParsedProviderEntry {
   contextWindow?: number;
   reasoningEffort?: ReasoningEffort;
   supportsImages?: boolean;
-  models: Array<{ model: string; displayName?: string; enabled?: boolean; contextWindow?: number; maxOutputTokens?: number; reasoningEffort?: ReasoningEffort; supportsImages?: boolean; supportsVideo?: boolean; tier?: ModelTier; params?: RequestParams }>;
+  /** 源级 wire 协议缺省（该源各模型回退值；缺省 openai） */
+  protocol?: Protocol;
+  models: Array<{ model: string; displayName?: string; enabled?: boolean; contextWindow?: number; maxOutputTokens?: number; protocol?: Protocol; reasoningEffort?: ReasoningEffort; supportsImages?: boolean; supportsVideo?: boolean; tier?: ModelTier; params?: RequestParams }>;
   /** 来源级归因（Task 27.5 富化，控制器 T26 评审裁定——全键遮蔽陷阱的观察面）：loadProvidersFull
    *  两级整键遮蔽裁决——项目 providers 键在场（含空数组）即整键遮蔽 → 该面全部条目 origin='project'
    *  （全局条目不可能混列）；否则（含 root:null 仅全局面）origin='global'。单级解析面（parseProvidersAll）
@@ -132,6 +139,14 @@ function optEffort(v: unknown, warnMsg: string, warnings: string[]): ReasoningEf
   return undefined;
 }
 
+/** 可选闭集枚举字段（protocol wire 协议三选一；非法告警忽略——标注值坏不连坐源/模型本体，opt* 链同纪律） */
+function optProtocol(v: unknown, warnMsg: string, warnings: string[]): Protocol | undefined {
+  if (v === undefined) return undefined;
+  if (v === 'openai' || v === 'anthropic' || v === 'google') return v;
+  warnings.push(warnMsg);
+  return undefined;
+}
+
 /**
  * 单级 providers 键解析（全量内点）：`[{ "name", "baseUrl", "contextWindow?", "reasoningEffort?", "supportsImages?", "models": [{ "model", "contextWindow?", "reasoningEffort?", "supportsImages?", "tier?" }] }]`
  * 一次遍历同产源级分组（ParsedProviderEntry 去 origin 的中间形——两级来源归因由 loadProvidersFull
@@ -160,7 +175,7 @@ function parseProvidersAll(raw: unknown, origin: string): ParsedProvidersRaw {
       warnings.push(`settings.json providers 条目须为对象（${origin}），已跳过`);
       continue;
     }
-    const e = entry as { name?: unknown; baseUrl?: unknown; apiKey?: unknown; enabled?: unknown; contextWindow?: unknown; reasoningEffort?: unknown; supportsImages?: unknown; models?: unknown };
+    const e = entry as { name?: unknown; baseUrl?: unknown; apiKey?: unknown; enabled?: unknown; contextWindow?: unknown; reasoningEffort?: unknown; supportsImages?: unknown; protocol?: unknown; models?: unknown };
     const name = typeof e.name === 'string' ? e.name.trim() : '';
     if (name === '') {
       warnings.push(`settings.json providers 条目缺 name（${origin}），已跳过`);
@@ -183,6 +198,7 @@ function parseProvidersAll(raw: unknown, origin: string): ParsedProvidersRaw {
     const providerWindow = optPositive(e.contextWindow, `settings.json providers.${name} contextWindow 须为正数（${origin}），已忽略`, warnings);
     const providerEffort = optEffort(e.reasoningEffort, `settings.json providers.${name} reasoningEffort 须为 ${EFFORT_ORDER.join('|')}（${origin}），已忽略`, warnings);
     const providerImages = optBool(e.supportsImages, `settings.json providers.${name} supportsImages 须为布尔（${origin}），已忽略`, warnings);
+    const providerProtocol = optProtocol(e.protocol, `settings.json providers.${name} protocol 须为 openai|anthropic|google（${origin}），已忽略`, warnings);
     // 源级分组先于 models 遍历入列（引用共享）：条目全坏该源仍以 models:[] 留列（文件结构如实镜像）
     const models: ParsedProviderEntry['models'] = [];
     // 条目内联密钥（内联裁定）：串 trim 后 1..2000 收口；空串=缺席；非串/超长 warning 跳字段
@@ -209,6 +225,7 @@ function parseProvidersAll(raw: unknown, origin: string): ParsedProvidersRaw {
       ...(providerWindow !== undefined ? { contextWindow: providerWindow } : {}),
       ...(providerEffort !== undefined ? { reasoningEffort: providerEffort } : {}),
       ...(providerImages !== undefined ? { supportsImages: providerImages } : {}),
+      ...(providerProtocol !== undefined ? { protocol: providerProtocol } : {}),
       ...(providerKey !== undefined ? { apiKey: providerKey } : {}),
     });
     for (const item of e.models as unknown[]) {
@@ -226,19 +243,21 @@ function parseProvidersAll(raw: unknown, origin: string): ParsedProvidersRaw {
       let itemImages: boolean | undefined;
       let itemTier: ModelTier | undefined;
       let itemParams: RequestParams | undefined;
+      let itemProtocol: Protocol | undefined;
       // 字符串简写退役：models 条目须为对象形态，遇字符串告警跳过
       if (typeof item === 'string') {
         warnings.push(`settings.json providers.${name} models 条目须为对象形态（${origin}），已跳过`);
         continue;
       }
       if (typeof item === 'object' && item !== null && !Array.isArray(item)) {
-        const o = item as { model?: unknown; displayName?: unknown; enabled?: unknown; contextWindow?: unknown; maxOutputTokens?: unknown; reasoningEffort?: unknown; supportsImages?: unknown; supportsVideo?: unknown; tier?: unknown; params?: unknown };
+        const o = item as { model?: unknown; displayName?: unknown; enabled?: unknown; contextWindow?: unknown; maxOutputTokens?: unknown; protocol?: unknown; reasoningEffort?: unknown; supportsImages?: unknown; supportsVideo?: unknown; tier?: unknown; params?: unknown };
         model = typeof o.model === 'string' ? o.model.trim() : undefined;
         // 显示名称(模型标识是传参,另加显示名称):仅展示用,不与 model 混
         itemDisplay = typeof o.displayName === 'string' && o.displayName.trim() !== '' ? o.displayName.trim() : undefined;
         itemEnabled = optBool(o.enabled, `settings.json providers.${name} models 条目 enabled 须为布尔（${origin}），已忽略`, warnings);
         itemWindow = optPositive(o.contextWindow, `settings.json providers.${name} models 条目 contextWindow 须为正数（${origin}），该窗口已忽略`, warnings);
         itemMaxOut = optPositive(o.maxOutputTokens, `settings.json providers.${name} models 条目 maxOutputTokens 须为正数（${origin}），该值已忽略`, warnings);
+        itemProtocol = optProtocol(o.protocol, `settings.json providers.${name} models 条目 protocol 须为 openai|anthropic|google（${origin}），已忽略`, warnings);
         itemVideo = optBool(o.supportsVideo, `settings.json providers.${name} models 条目 supportsVideo 须为布尔（${origin}），已忽略`, warnings);
         itemEffort = optEffort(o.reasoningEffort, `settings.json providers.${name} models 条目 reasoningEffort 须为 ${EFFORT_ORDER.join('|')}（${origin}），该强度已忽略`, warnings);
         itemImages = optBool(o.supportsImages, `settings.json providers.${name} models 条目 supportsImages 须为布尔（${origin}），已忽略`, warnings);
@@ -275,6 +294,7 @@ function parseProvidersAll(raw: unknown, origin: string): ParsedProvidersRaw {
         ...(itemDisplay !== undefined ? { displayName: itemDisplay } : {}),
         ...(itemEnabled === false ? { enabled: false } : {}),
         ...(itemMaxOut !== undefined ? { maxOutputTokens: itemMaxOut } : {}),
+        ...(itemProtocol !== undefined ? { protocol: itemProtocol } : {}),
         ...(itemVideo === true ? { supportsVideo: true } : {}),
       });
       if (providerEnabled === false || itemEnabled === false) continue; // 停用源/停用模型:列表保真(设置页渲染),choices 不进(/model 不可见)
@@ -290,6 +310,8 @@ function parseProvidersAll(raw: unknown, origin: string): ParsedProvidersRaw {
         ...(itemImages !== undefined ? { supportsImages: itemImages } : providerImages !== undefined ? { supportsImages: providerImages } : {}),
         ...(itemTier !== undefined ? { tier: itemTier } : {}),
         ...(itemParams !== undefined ? { params: itemParams } : {}),
+        ...(itemProtocol !== undefined ? { protocol: itemProtocol } : providerProtocol !== undefined ? { protocol: providerProtocol } : {}),
+        ...(itemMaxOut !== undefined ? { maxOutputTokens: itemMaxOut } : {}),
       });
     }
   }
@@ -345,10 +367,12 @@ export function loadProviders(projectRoot: string | null): LoadedProviders {
 }
 
 /** providers /models 连通探测单点（CLI testCmd 与 daemon providers model-test 端点同源——
- *  G 收敛:此前两实现超时 10s/6s、取钥路径各自为政）。GET <baseUrl>/models 带条目密钥
- *  （密钥内联,无 env 回退——与 resolveProviderApiKey 读档同语义）;OpenAI 兼容
- *  {data:[...]} 计数,他形态如实 unknown——2xx 即连通,计数不是判据;失败是结果不是异常
- *  （网络层/超时文案入 error）。密钥只进请求头,零回显。 */
+ *  G 收敛:此前两实现超时 10s/6s、取钥路径各自为政）。按条目 wire 协议探测（缺省 openai——
+ *  既有调用零迁移）：GET <baseUrl>/models（anthropic /v1/models、google /v1beta/models），
+ *  鉴权头各随协议（openai Bearer / anthropic x-api-key+版本头 / google x-goog-api-key），
+ *  密钥内联无 env 回退——与 resolveProviderApiKey 读档同语义。计数：openai/anthropic 读
+ *  {data:[...]}、google 读 {models:[...]},他形态如实 unknown——2xx 即连通,计数不是判据;
+ *  失败是结果不是异常（网络层/超时文案入 error）。密钥只进请求头,零回显。 */
 interface ProviderModelsProbeResult {
   ok: boolean;
   status?: number;
@@ -356,18 +380,26 @@ interface ProviderModelsProbeResult {
   error?: string;
 }
 
-export async function probeProviderModels(entry: { baseUrl: string; apiKey?: string }, timeoutMs: number): Promise<ProviderModelsProbeResult> {
-  const url = `${entry.baseUrl.replace(/\/+$/, '')}/models`;
+/** anthropic wire 版本头（与 wire.anthropic.ts 的 ANTHROPIC_VERSION 同值——probe 与 chat 同协议同版本） */
+const PROBE_ANTHROPIC_VERSION = '2023-06-01';
+
+export async function probeProviderModels(entry: { baseUrl: string; apiKey?: string; protocol?: Protocol }, timeoutMs: number): Promise<ProviderModelsProbeResult> {
+  const base = entry.baseUrl.replace(/\/+$/, '');
+  const protocol = entry.protocol ?? 'openai';
+  const targets: Record<Protocol, { url: string; headers: Record<string, string>; listKey: 'data' | 'models' }> = {
+    openai: { url: `${base}/models`, headers: entry.apiKey !== undefined ? { authorization: `Bearer ${entry.apiKey}` } : {}, listKey: 'data' },
+    anthropic: { url: `${base}/v1/models`, headers: entry.apiKey !== undefined ? { 'x-api-key': entry.apiKey, 'anthropic-version': PROBE_ANTHROPIC_VERSION } : {}, listKey: 'data' },
+    google: { url: `${base}/v1beta/models`, headers: entry.apiKey !== undefined ? { 'x-goog-api-key': entry.apiKey } : {}, listKey: 'models' },
+  };
+  const target = targets[protocol];
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
-    const res = await fetch(url, {
-      headers: entry.apiKey !== undefined ? { authorization: `Bearer ${entry.apiKey}` } : {},
-      signal: ctrl.signal,
-    });
+    const res = await fetch(target.url, { headers: target.headers, signal: ctrl.signal });
     if (!res.ok) return { ok: false, status: res.status };
-    const data = (await res.json().catch(() => null)) as { data?: unknown[] } | null;
-    return { ok: true, ...(Array.isArray(data?.data) ? { count: data!.data!.length } : {}) };
+    const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    const list = data === null ? undefined : data[target.listKey];
+    return { ok: true, ...(Array.isArray(list) ? { count: list.length } : {}) };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   } finally {
