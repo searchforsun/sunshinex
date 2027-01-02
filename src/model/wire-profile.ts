@@ -4,6 +4,7 @@
  *  维持 config↔model 零反向依赖——config/effort 叶先例）。 */
 import type { ChatMessage, ChatResult, ChatTool, Protocol, ReasoningEffort } from '../types';
 import type { RequestParams } from './request-params';
+import { anthropicProfile } from './wire.anthropic';
 import { openaiProfile } from './wire.openai';
 
 /** usage 四钩子同源值包（协议各形 → 统一量纲） */
@@ -60,9 +61,10 @@ export interface WireProfile {
 }
 
 /** 闭集注册表：协议 → profile 单点（resolveProfile 唯一消费；新协议=本表新增一行）。
- *  anthropic/google 随后续任务落件注册——未注册协议在工厂层即抛错（闭集守卫） */
+ *  google 随后续任务落件注册——未注册协议在工厂层即抛错（闭集守卫） */
 const PROFILES: Partial<Record<Protocol, WireProfile>> = {
   openai: openaiProfile,
+  anthropic: anthropicProfile,
 };
 
 /** 闭集工厂单点（装配面唯一入口消费） */
