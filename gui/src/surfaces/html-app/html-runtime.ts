@@ -1,7 +1,7 @@
 export const HTML_APP_LANG = 'html-app';
 export const HTML_APP_MAX_BYTES = 256 * 1024;
 export const HTML_APP_MAX_MESSAGE = 4000;
-export const HTML_APP_VIRTUAL_WIDTH = 1080;
+export const HTML_APP_HEIGHT_MAX = 600;
 export const HTML_APP_HEIGHT_DEFAULT = 360;
 /** 页面高度 sanity 上限（防病态页面撑爆转录；正常页面全高显示，无内部滚动条） */
 export const HTML_APP_HEIGHT_SANITY_MAX = 20000;

@@ -158,7 +158,7 @@ describe('HtmlAppHost bridge and confirmation', () => {
     dispatchView(fake, init.nonce, { type: 'sx-html-app', method: 'size-changed', params: { height: 10 } });
     await waitFor(() => expect((view.container.querySelector('iframe') as HTMLIFrameElement).style.height).toBe('120px')); // 120px 下限防病态矮页
     dispatchView(fake, init.nonce, { type: 'sx-html-app', method: 'size-changed', params: { height: 9999 } });
-    await waitFor(() => expect((view.container.querySelector('iframe') as HTMLIFrameElement).style.height).toBe('9999px'));
+    await waitFor(() => expect((view.container.querySelector('iframe') as HTMLIFrameElement).style.height).toBe('600px')); // 行内视口钳制 600
     dispatchView(fake, init.nonce, { type: 'sx-html-app', method: 'report-error', params: { message: 'boom' } });
     expect(await screen.findByText('Page reported an error: boom')).toBeDefined();
   });

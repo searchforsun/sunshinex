@@ -123,8 +123,7 @@
 /* 按钮规格=mermaid 灯箱工具钮（32px 触控站,14px 字） */
 .sx-html-app-lightbox-actions button { min-width: 32px; min-height: 32px; padding: 0 8px; font-size: calc(14px * var(--fz)); }
 .sx-html-app-lightbox-zoom { min-width: 44px; height: 30px; line-height: calc(30px * var(--fz)); text-align: center; font-size: calc(14px * var(--fz)); color: var(--fg-secondary); user-select: none; font-variant-numeric: tabular-nums; }
-.sx-html-app-lightbox-content { flex: 1; min-height: 0; margin: 0 12px 12px; position: relative; overflow: auto; border-radius: var(--radius-lg); background: var(--surface-elevated); box-shadow: 0 0 0 1px var(--border); }
-.sx-html-app-lightbox-pan { position: relative; overflow: hidden; }
-.sx-html-app-lightbox-inner { transform-origin: 0 0; }
-.sx-html-app-lightbox-inner .sx-html-app-host { height: 100%; }
+.sx-html-app-lightbox-content { flex: 1; min-height: 0; margin: 0 12px 12px; overflow: auto; border-radius: var(--radius-lg); background: var(--surface-elevated); box-shadow: 0 0 0 1px var(--border); display: flex; }
+/* 宿主 CSS zoom 缩放（布局随 zoom 变化=滚动条真实映射）；margin auto=小于视口时居中、溢出时回零出滚动条 */
+.sx-html-app-lightbox-content .sx-html-app-host { margin: auto; padding: 8px; box-sizing: content-box; }
 
